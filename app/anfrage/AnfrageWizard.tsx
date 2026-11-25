@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { ArbeitenFrage, GebaeudeFragen } from "./ObjektFragen";
+import { arbeitsliste, leeresObjekt, objektAngaben, sichtbareAngaben, type Objekt } from "@/lib/anfrage-objekt";
 import { useForm } from "react-hook-form";
 import { zodResolver as _zodResolver } from "@hookform/resolvers/zod";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -29,14 +32,10 @@ import { cn } from "@/lib/utils";
 
 const schema = z.object({
   // Schritt 1
-  kundentyp: z.enum(["privat", "gewerbe", "industrie", "oeffentlich"]).refine(
+  kundentyp: z.enum(["privat", "gewerbe", "industrie", "oeffentlich"], { error: "Bitte wählen Sie einen Kundentyp." }).refine(
     (v) => !!v,
     { message: "Bitte wählen Sie einen Kundentyp" }
   ),
-  // Schritt 2
-  projektart: z
-    .enum(["fassade", "neubau", "sanierung", "dach", "innen", "sonder", "aufzug", "sonstiges"])
-    .refine((v) => !!v, { message: "Bitte wählen Sie eine Projektart" }),
   // Schritt 3
   geruest_typ: z
     .enum([
@@ -50,27 +49,22 @@ const schema = z.object({
       "sonder",
       "bauzaun",
       "beratung",
-    ])
+    ], { error: "Bitte wählen Sie eine Gerüstlösung." })
     .refine((v) => !!v, { message: "Bitte wählen Sie eine Gerüstlösung" }),
   // Schritt 4
-  baustellen_adresse: z.string().min(5, "Bitte geben Sie die Baustellenadresse ein"),
+  baustellen_adresse: z.string().trim().max(1000).min(5, "Bitte geben Sie die Baustellenadresse ein"),
   starttermin: z.string().optional(),
   standzeit: z.string().optional(),
-  gebaeude_hoehe: z.string().optional(),
-  geruest_laenge: z.string().optional(),
-  etagen: z.string().optional(),
-  innen_aussen: z.enum(["innen", "aussen", "beides"]).default("aussen"),
-  gehweg_betroffen: z.boolean().default(false),
   besonderheiten: z.string().optional(),
   // Schritt 5
   zusatzleistungen: z.array(z.string()).default([]),
   // Schritt 6
   firma: z.string().optional(),
-  name: z.string().min(2, "Bitte geben Sie Ihren Namen ein"),
-  email: z.string().email("Bitte geben Sie eine gültige E-Mail-Adresse ein"),
-  telefon: z.string().min(6, "Bitte geben Sie Ihre Telefonnummer ein"),
+  name: z.string().trim().max(300).min(2, "Bitte geben Sie Ihren Namen ein"),
+  email: z.string().trim().max(320).email("Bitte geben Sie eine gültige E-Mail-Adresse ein"),
+  telefon: z.string().trim().max(100).min(6, "Bitte geben Sie Ihre Telefonnummer ein"),
   nachricht: z.string().optional(),
-  dsgvo: z.literal(true).refine((v) => v === true, {
+  dsgvo: z.literal(true, { error: "Bitte stimmen Sie der Datenschutzerklärung zu." }).refine((v) => v === true, {
     message: "Bitte stimmen Sie der Datenschutzerklärung zu",
   }),
 });
@@ -79,9 +73,38 @@ type FormData = z.infer<typeof schema>;
 
 // ─── Step config ──────────────────────────────────────────────────────────────
 
+const LOESUNGEN = [
+  { value: "fassade", icon: Building, title: "Fassadengerüst" },
+  { value: "raum", icon: Factory, title: "Raumgerüst" },
+  { value: "fahr", icon: ChevronRight, title: "Fahrgerüst" },
+  { value: "flucht", icon: HardHat, title: "Fluchttreppe" },
+  { value: "treppen", icon: ChevronRight, title: "Treppenturm" },
+  { value: "tunnel", icon: Construction, title: "Fußgängertunnel" },
+  { value: "wetter", icon: Home, title: "Wetterschutzdach" },
+  { value: "sonder", icon: Landmark, title: "Sonderkonstruktion" },
+  { value: "bauzaun", icon: HardHat, title: "Bauzaun" },
+  { value: "beratung", icon: User, title: "Beratung gewünscht" },
+];
+
+const KUNDEN = [
+  { value: "privat", icon: Home, title: "Privatkunde", desc: "Haus, Wohnung, privates Objekt" },
+  { value: "gewerbe", icon: Building, title: "Gewerbe / Handwerk", desc: "Betrieb, Handwerker, Unternehmen" },
+  { value: "industrie", icon: Factory, title: "Industrie", desc: "Fabrik, Werk, Produktionsanlage" },
+  { value: "oeffentlich", icon: Landmark, title: "Öffentlicher Auftraggeber", desc: "Stadt, Gemeinde, Behörde" },
+];
+
+const STANDZEITEN: Record<string, string> = {
+  "<1w": "Weniger als 1 Woche",
+  "1-2w": "1–2 Wochen",
+  "2-4w": "2–4 Wochen",
+  "1-3m": "1–3 Monate",
+  "3-6m": "3–6 Monate",
+  ">6m": "Mehr als 6 Monate"
+};
+
 const STEPS = [
-  "Kundentyp",
-  "Projektart",
+  "Arbeiten",
+  "Gebäude",
   "Gerüstlösung",
   "Projektdaten",
   "Extras",
@@ -108,6 +131,7 @@ function OptionCard({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={selected}
       className={cn(
         "relative w-full text-left rounded-2xl border-2 p-5 transition-all duration-150",
         selected
@@ -150,6 +174,7 @@ function CheckboxCard({
   return (
     <button
       type="button"
+      aria-pressed={checked}
       onClick={() => onChange(!checked)}
       className={cn(
         "flex items-center gap-3 w-full text-left rounded-xl border-2 px-4 py-3 transition-all",
@@ -175,7 +200,15 @@ function CheckboxCard({
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export default function AnfrageWizard() {
+export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean }) {
+  const [objekt, setObjekt] = useState<Objekt>(leeresObjekt);
+  const [dateien, setDateien] = useState<File[]>([]);
+  const [sendestatus, setSendestatus] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+  const letzterSchritt = useRef(0);
+  const vorgang = useRef("");
+  const update = <K extends keyof Objekt>(feld: K, wert: Objekt[K]) =>
+    setObjekt(alt => ({ ...alt, [feld]: wert }));
   const [step, setStep] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -191,25 +224,33 @@ export default function AnfrageWizard() {
   } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
-      innen_aussen: "aussen",
-      gehweg_betroffen: false,
       zusatzleistungen: [],
     },
   });
 
   const values = watch();
+  useEffect(() => {
+    if (letzterSchritt.current === step) return;
+    letzterSchritt.current = step;
+    const titel = formRef.current?.querySelector("h2");
+    if (titel) {
+      titel.tabIndex = -1;
+      titel.focus({ preventScroll: true });
+      formRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, [step]);
 
   const validateStep = async () => {
     const fieldsByStep: (keyof FormData)[][] = [
-      ["kundentyp"],
-      ["projektart"],
+      [],
+      [],
       ["geruest_typ"],
       ["baustellen_adresse"],
       ["zusatzleistungen"],
-      ["name", "email", "telefon", "dsgvo"],
+      ["kundentyp", "name", "email", "telefon", "dsgvo"],
       [],
     ];
-    return await trigger(fieldsByStep[step]);
+    return fieldsByStep[step].length === 0 || await trigger(fieldsByStep[step]);
   };
 
   const next = async () => {
@@ -220,21 +261,52 @@ export default function AnfrageWizard() {
   const back = () => setStep((s) => Math.max(s - 1, 0));
 
   const onSubmit = async (data: FormData) => {
+    if (step !== STEPS.length - 1 || isSubmitting) return;
+    if (vorschau) {
+      setSubmitted(true);
+      return;
+    }
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      const res = await fetch("/api/anfrage", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error("Fehler beim Senden");
+      if (!vorgang.current) vorgang.current = crypto.randomUUID();
+      const anlagenliste = dateien.length > 1 ? await Promise.all(dateien.map(async datei => {
+        const hash = await crypto.subtle.digest("SHA-256", await datei.arrayBuffer());
+        const sha256 = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+        return { name: datei.name, size: datei.size, type: datei.type, sha256 };
+      })) : undefined;
+      const json = JSON.stringify({ ...data, objekt: sichtbareAngaben(objekt), vorgang: vorgang.current, anlagenliste });
+      // Each photo travels in its own request, even when the visitor selects them together.
+      for (let i = 0; i < Math.max(1, dateien.length); i++) {
+        const body = new window.FormData();
+        body.set("anfrage", json);
+        if (dateien[i]) body.set("anlage", dateien[i]);
+        if (anlagenliste) {
+          body.set("position", String(i));
+          setSendestatus(`Datei ${i + 1} von ${dateien.length} wird gesendet…`);
+        }
+        const res = await fetch("/api/anfrage", { method: "POST", body });
+        const result = await res.json().catch(() => null);
+        if (!res.ok) {
+          setSubmitError(result?.error ?? "Ihre Anfrage konnte nicht gesendet werden. Bitte versuchen Sie es erneut.");
+          return;
+        }
+        const weitereDateien = i + 1 < dateien.length;
+        const bestaetigt = weitereDateien
+          ? res.status === 202 && result?.abgeschlossen === false
+          : result?.success === true;
+        if (!bestaetigt) {
+          setSubmitError("Der Eingang wurde noch nicht bestätigt. Bitte senden Sie die Anfrage erneut.");
+          return;
+        }
+      }
       setSubmitted(true);
     } catch {
       setSubmitError(
         "Beim Senden ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut oder rufen Sie uns an."
       );
     } finally {
+      setSendestatus("");
       setIsSubmitting(false);
     }
   };
@@ -248,26 +320,25 @@ export default function AnfrageWizard() {
           <CheckCircle className="w-10 h-10 text-green-500" />
         </div>
         <h2 className="text-2xl font-black text-slate-900 mb-3">
-          Anfrage erfolgreich eingegangen!
+          {vorschau ? "Vorschau abgeschlossen" : "Anfrage erfolgreich eingegangen!"}
         </h2>
         <p className="text-slate-600 max-w-md mx-auto mb-8">
-          Vielen Dank für Ihre Anfrage. Wir melden uns in der Regel zeitnah
-          bei Ihnen — an Werktagen auch schneller.
+          {vorschau ? "Sie haben den gesamten Ablauf getestet. Ihre Angaben wurden nur in dieser Vorschau angezeigt." : "Vielen Dank für Ihre Anfrage. Wir melden uns bei Ihnen."}
         </p>
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
-          <a
+          {vorschau ? <button type="button" className="rounded-xl bg-sig-blue px-6 py-3 font-semibold text-white" onClick={() => window.location.reload()}>Vorschau neu starten</button> : <><a
             href="tel:+493620352118"
             className="inline-flex items-center gap-2 bg-sig-blue hover:bg-sig-blue-dark text-white px-6 py-3 rounded-xl font-semibold transition-colors"
           >
             <Phone className="w-4 h-4" />
             Jetzt anrufen
           </a>
-          <a
+          <Link
             href="/"
             className="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-800 px-6 py-3 rounded-xl font-semibold transition-colors"
           >
             Zur Startseite
-          </a>
+          </Link></>}
         </div>
       </div>
     );
@@ -278,11 +349,11 @@ export default function AnfrageWizard() {
   const progress = ((step + 1) / STEPS.length) * 100;
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate>
+    <form ref={formRef} className="scroll-mt-24" onSubmit={handleSubmit(onSubmit)} noValidate>
       {/* Progress */}
       <div className="mb-8">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium text-slate-600">
+          <span aria-live="polite" className="text-sm font-medium text-slate-600">
             Schritt {step + 1} von {STEPS.length}
           </span>
           <span className="text-sm font-medium text-sig-blue">{STEPS[step]}</span>
@@ -311,70 +382,8 @@ export default function AnfrageWizard() {
         </div>
       </div>
 
-      {/* ── Schritt 1: Kundentyp ─────────────────────────────────────────────── */}
-      {step === 0 && (
-        <div>
-          <h2 className="text-xl font-black text-slate-900 mb-2">Wer sind Sie?</h2>
-          <p className="text-slate-500 text-sm mb-6">
-            Je nach Kundentyp passen wir Ihr Angebot optimal an.
-          </p>
-          {errors.kundentyp && (
-            <p className="text-red-500 text-sm mb-4 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4" /> {errors.kundentyp.message}
-            </p>
-          )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {[
-              { value: "privat", icon: Home, title: "Privatkunde", desc: "Haus, Wohnung, privates Objekt" },
-              { value: "gewerbe", icon: Building, title: "Gewerbe / Handwerk", desc: "Betrieb, Handwerker, Unternehmen" },
-              { value: "industrie", icon: Factory, title: "Industrie", desc: "Fabrik, Werk, Produktionsanlage" },
-              { value: "oeffentlich", icon: Landmark, title: "Öffentlicher Auftraggeber", desc: "Stadt, Gemeinde, Behörde" },
-            ].map((opt) => (
-              <OptionCard
-                key={opt.value}
-                icon={opt.icon}
-                title={opt.title}
-                desc={opt.desc}
-                selected={values.kundentyp === opt.value}
-                onClick={() => setValue("kundentyp", opt.value as FormData["kundentyp"])}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── Schritt 2: Projektart ─────────────────────────────────────────────── */}
-      {step === 1 && (
-        <div>
-          <h2 className="text-xl font-black text-slate-900 mb-2">Worum geht es?</h2>
-          <p className="text-slate-500 text-sm mb-6">Was wird gebaut oder saniert?</p>
-          {errors.projektart && (
-            <p className="text-red-500 text-sm mb-4 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4" /> {errors.projektart.message}
-            </p>
-          )}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[
-              { value: "fassade", icon: Building, title: "Fassadenarbeiten" },
-              { value: "neubau", icon: Construction, title: "Neubau" },
-              { value: "sanierung", icon: HardHat, title: "Sanierung" },
-              { value: "dach", icon: Home, title: "Dacharbeiten" },
-              { value: "innen", icon: Factory, title: "Innenbereich" },
-              { value: "sonder", icon: Landmark, title: "Sonderkonstruktion" },
-              { value: "aufzug", icon: ChevronRight, title: "Aufzug gefragt" },
-              { value: "sonstiges", icon: HardHat, title: "Sonstiges" },
-            ].map((opt) => (
-              <OptionCard
-                key={opt.value}
-                icon={opt.icon}
-                title={opt.title}
-                selected={values.projektart === opt.value}
-                onClick={() => setValue("projektart", opt.value as FormData["projektart"])}
-              />
-            ))}
-          </div>
-        </div>
-      )}
+      {step === 0 && <ArbeitenFrage objekt={objekt} update={update} />}
+      {step === 1 && <GebaeudeFragen objekt={objekt} update={update} dateien={dateien} dateienWaehlen={setDateien} />}
 
       {/* ── Schritt 3: Gerüstlösung ──────────────────────────────────────────── */}
       {step === 2 && (
@@ -386,23 +395,12 @@ export default function AnfrageWizard() {
             Unsicher? Wählen Sie einfach &quot;Beratung gewünscht&quot;.
           </p>
           {errors.geruest_typ && (
-            <p className="text-red-500 text-sm mb-4 flex items-center gap-2">
+            <p role="alert" className="text-red-500 text-sm mb-4 flex items-center gap-2">
               <AlertCircle className="w-4 h-4" /> {errors.geruest_typ.message}
             </p>
           )}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {[
-              { value: "fassade", icon: Building, title: "Fassadengerüst" },
-              { value: "raum", icon: Factory, title: "Raumgerüst" },
-              { value: "fahr", icon: ChevronRight, title: "Fahrgerüst" },
-              { value: "flucht", icon: HardHat, title: "Fluchttreppe" },
-              { value: "treppen", icon: ChevronRight, title: "Treppenturm" },
-              { value: "tunnel", icon: Construction, title: "Fußgängertunnel" },
-              { value: "wetter", icon: Home, title: "Wetterschutzdach" },
-              { value: "sonder", icon: Landmark, title: "Sonderkonstruktion" },
-              { value: "bauzaun", icon: HardHat, title: "Bauzaun" },
-              { value: "beratung", icon: User, title: "Beratung gewünscht" },
-            ].map((opt) => (
+            {LOESUNGEN.map((opt) => (
               <OptionCard
                 key={opt.value}
                 icon={opt.icon}
@@ -424,10 +422,11 @@ export default function AnfrageWizard() {
           </p>
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
+              <label htmlFor="baustellen_adresse" className="block text-sm font-medium text-slate-700 mb-1.5">
                 Baustellenadresse *
               </label>
               <input
+                id="baustellen_adresse" maxLength={1000}
                 {...register("baustellen_adresse")}
                 placeholder="Straße, Hausnummer, PLZ, Ort"
                 className={cn(
@@ -460,102 +459,17 @@ export default function AnfrageWizard() {
                   className="w-full rounded-xl border border-slate-200 px-4 py-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-sig-blue"
                 >
                   <option value="">Bitte wählen…</option>
-                  <option value="<1w">Weniger als 1 Woche</option>
-                  <option value="1-2w">1–2 Wochen</option>
-                  <option value="2-4w">2–4 Wochen</option>
-                  <option value="1-3m">1–3 Monate</option>
-                  <option value="3-6m">3–6 Monate</option>
-                  <option value=">6m">Mehr als 6 Monate</option>
+                  {Object.entries(STANDZEITEN).map(([wert, titel]) => <option key={wert} value={wert}>{titel}</option>)}
                 </select>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Gebäudehöhe (ca.)
-                </label>
-                <input
-                  {...register("gebaeude_hoehe")}
-                  placeholder="z.B. 12 m"
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sig-blue"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Gerüstlänge (ca.)
-                </label>
-                <input
-                  {...register("geruest_laenge")}
-                  placeholder="z.B. 30 m"
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sig-blue"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Etagen
-                </label>
-                <input
-                  {...register("etagen")}
-                  placeholder="z.B. 4"
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sig-blue"
-                />
-              </div>
-            </div>
-
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                Einsatzbereich
-              </label>
-              <div className="grid grid-cols-3 gap-3">
-                {[
-                  { value: "aussen", label: "Außen" },
-                  { value: "innen", label: "Innen" },
-                  { value: "beides", label: "Innen & Außen" },
-                ].map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setValue("innen_aussen", opt.value as "innen" | "aussen" | "beides")}
-                    className={cn(
-                      "py-2.5 rounded-xl text-sm font-medium border-2 transition-all",
-                      values.innen_aussen === opt.value
-                        ? "border-sig-blue bg-sig-blue-50 text-sig-blue-dark"
-                        : "border-slate-200 text-slate-600 hover:border-slate-300"
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setValue("gehweg_betroffen", !values.gehweg_betroffen)}
-                className={cn(
-                  "w-6 h-6 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-colors",
-                  values.gehweg_betroffen
-                    ? "border-sig-blue bg-sig-blue"
-                    : "border-slate-300"
-                )}
-              >
-                {values.gehweg_betroffen && <CheckCircle className="w-4 h-4 text-white" />}
-              </button>
-              <label
-                className="text-sm text-slate-700 cursor-pointer"
-                onClick={() => setValue("gehweg_betroffen", !values.gehweg_betroffen)}
-              >
-                Öffentlicher Gehweg / Straße ist betroffen (Sondernutzungserlaubnis nötig)
-              </label>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
+              <label htmlFor="besonderheiten" className="block text-sm font-medium text-slate-700 mb-1.5">
                 Besonderheiten / Erschwernisse
               </label>
               <textarea
+                id="besonderheiten" maxLength={5000}
                 {...register("besonderheiten")}
                 rows={3}
                 placeholder="z.B. schwierige Zufahrt, Denkmalschutz, besondere Statikanforderungen…"
@@ -575,7 +489,6 @@ export default function AnfrageWizard() {
           </p>
           <div className="space-y-2.5">
             {[
-              "Montage & Demontage inklusive",
               "Schutznetze / Planen",
               "Personenaufzug",
               "Lastenaufzug",
@@ -601,6 +514,30 @@ export default function AnfrageWizard() {
         </div>
       )}
 
+      {/* ── Schritt 1: Kundentyp ─────────────────────────────────────────────── */}
+      {step === 5 && (
+        <div>
+          <h2 className="text-xl font-black text-slate-900 mb-2">Für wen fragen Sie an?</h2>
+          {errors.kundentyp && (
+            <p className="text-red-500 text-sm mb-4 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4" /> {errors.kundentyp.message}
+            </p>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {KUNDEN.map((opt) => (
+              <OptionCard
+                key={opt.value}
+                icon={opt.icon}
+                title={opt.title}
+                desc={opt.desc}
+                selected={values.kundentyp === opt.value}
+                onClick={() => setValue("kundentyp", opt.value as FormData["kundentyp"])}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* ── Schritt 6: Kontakt ───────────────────────────────────────────────── */}
       {step === 5 && (
         <div>
@@ -611,21 +548,23 @@ export default function AnfrageWizard() {
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                <label htmlFor="firma" className="block text-sm font-medium text-slate-700 mb-1.5">
                   Firma (optional)
                 </label>
                 <input
-                  {...register("firma")}
+                  id="firma" maxLength={5000}
+                {...register("firma")}
                   placeholder="Ihr Unternehmen"
                   className="w-full rounded-xl border border-slate-200 px-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sig-blue"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                <label htmlFor="name" className="block text-sm font-medium text-slate-700 mb-1.5">
                   Name *
                 </label>
                 <input
-                  {...register("name")}
+                  id="name" maxLength={300}
+                {...register("name")}
                   placeholder="Vor- und Nachname"
                   className={cn(
                     "w-full rounded-xl border px-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sig-blue",
@@ -640,14 +579,15 @@ export default function AnfrageWizard() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-1.5">
                   E-Mail-Adresse *
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
                     type="email"
-                    {...register("email")}
+                    id="email" maxLength={320}
+                {...register("email")}
                     placeholder="ihre@email.de"
                     className={cn(
                       "w-full rounded-xl border pl-10 pr-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sig-blue",
@@ -660,14 +600,15 @@ export default function AnfrageWizard() {
                 )}
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                <label htmlFor="telefon" className="block text-sm font-medium text-slate-700 mb-1.5">
                   Telefon *
                 </label>
                 <div className="relative">
                   <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
                     type="tel"
-                    {...register("telefon")}
+                    id="telefon" maxLength={100}
+                {...register("telefon")}
                     placeholder="+49 …"
                     className={cn(
                       "w-full rounded-xl border pl-10 pr-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sig-blue",
@@ -682,10 +623,11 @@ export default function AnfrageWizard() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
+              <label htmlFor="nachricht" className="block text-sm font-medium text-slate-700 mb-1.5">
                 Nachricht (optional)
               </label>
               <textarea
+                id="nachricht" maxLength={5000}
                 {...register("nachricht")}
                 rows={4}
                 placeholder="Weitere Hinweise oder Fragen…"
@@ -697,7 +639,8 @@ export default function AnfrageWizard() {
               <div className="flex items-start gap-3">
                 <button
                   type="button"
-                  onClick={() => setValue("dsgvo", (values.dsgvo ? undefined : true) as true)}
+                  aria-label="Einwilligung zur Angebotsbearbeitung" role="checkbox" aria-checked={!!values.dsgvo}
+                  id="einwilligung" onClick={() => setValue("dsgvo", (values.dsgvo ? undefined : true) as true)}
                   className={cn(
                     "mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors",
                     values.dsgvo ? "border-sig-blue bg-sig-blue" : "border-slate-300"
@@ -705,9 +648,9 @@ export default function AnfrageWizard() {
                 >
                   {values.dsgvo && <CheckCircle className="w-3.5 h-3.5 text-white" />}
                 </button>
-                <label className="text-sm text-slate-600 leading-relaxed">
+                <label htmlFor="einwilligung" className="text-sm text-slate-600 leading-relaxed">
                   Ich stimme der Verarbeitung meiner Daten zur Angebotsbearbeitung zu. Die{" "}
-                  <a href="/datenschutz" target="_blank" className="text-sig-blue hover:underline">
+                  <a href={vorschau ? "https://siggeruestbau.de/datenschutz/" : "/datenschutz"} target="_blank" rel="noreferrer" className="text-sig-blue hover:underline">
                     Datenschutzerklärung
                   </a>{" "}
                   habe ich gelesen und akzeptiere sie. *
@@ -733,9 +676,9 @@ export default function AnfrageWizard() {
               {
                 title: "Projekt",
                 items: [
-                  { label: "Kundentyp", value: values.kundentyp },
-                  { label: "Projektart", value: values.projektart },
-                  { label: "Gerüstlösung", value: values.geruest_typ },
+                  { label: "Kundentyp", value: KUNDEN.find(k => k.value === values.kundentyp)?.title },
+                  { label: "Geplante Arbeiten", value: arbeitsliste(objekt) || "Noch offen" },
+                  { label: "Gerüstlösung", value: LOESUNGEN.find(l => l.value === values.geruest_typ)?.title },
                 ],
               },
               {
@@ -743,17 +686,16 @@ export default function AnfrageWizard() {
                 items: [
                   { label: "Adresse", value: values.baustellen_adresse },
                   { label: "Starttermin", value: values.starttermin || "–" },
-                  { label: "Standzeit", value: values.standzeit || "–" },
+                  { label: "Standzeit", value: STANDZEITEN[values.standzeit ?? ""] || "–" },
                 ],
               },
               {
-                title: "Abmessungen",
+                title: "Gebäude und Baustelle",
                 items: [
-                  { label: "Höhe", value: values.gebaeude_hoehe || "–" },
-                  { label: "Länge", value: values.geruest_laenge || "–" },
-                  { label: "Etagen", value: values.etagen || "–" },
-                  { label: "Bereich", value: values.innen_aussen },
-                ],
+                  ...objektAngaben(objekt),
+                  { label: "Weitere Besonderheiten", value: values.besonderheiten },
+                  ...dateien.map((datei, i) => ({ label: "Datei " + (i + 1), value: datei.name })),
+                ].filter(item => item.value),
               },
               {
                 title: "Kontakt",
@@ -762,6 +704,7 @@ export default function AnfrageWizard() {
                   { label: "E-Mail", value: values.email },
                   { label: "Telefon", value: values.telefon },
                   { label: "Firma", value: values.firma || "–" },
+                  { label: "Nachricht", value: values.nachricht || "–" },
                 ],
               },
             ].map((section) => (
@@ -773,7 +716,7 @@ export default function AnfrageWizard() {
                   {section.items.map((item) => (
                     <div key={item.label} className="flex justify-between gap-4 text-sm">
                       <dt className="text-slate-500">{item.label}</dt>
-                      <dd className="font-medium text-slate-800 text-right">{item.value}</dd>
+                      <dd className="min-w-0 break-words font-medium text-slate-800 text-right">{item.value}</dd>
                     </div>
                   ))}
                 </dl>
@@ -796,7 +739,7 @@ export default function AnfrageWizard() {
           </div>
 
           {submitError && (
-            <div className="mt-4 bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3">
+            <div role="alert" className="mt-4 bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
               <p className="text-sm text-red-700">{submitError}</p>
             </div>
@@ -809,7 +752,7 @@ export default function AnfrageWizard() {
         <button
           type="button"
           onClick={back}
-          disabled={step === 0}
+          disabled={step === 0 || isSubmitting}
           className={cn(
             "flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-all",
             step === 0
@@ -824,6 +767,7 @@ export default function AnfrageWizard() {
         {step < STEPS.length - 1 ? (
           <button
             type="button"
+            key="weiter"
             onClick={next}
             className="flex items-center gap-2 bg-sig-blue hover:bg-sig-blue-dark text-white px-6 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-md shadow-sig-blue/20 hover:-translate-y-0.5"
           >
@@ -832,6 +776,7 @@ export default function AnfrageWizard() {
           </button>
         ) : (
           <button
+            key="senden"
             type="submit"
             disabled={isSubmitting}
             className="flex items-center gap-2 bg-sig-blue hover:bg-sig-blue-dark disabled:opacity-60 text-white px-8 py-2.5 rounded-xl font-bold text-sm transition-all shadow-md shadow-sig-blue/20 hover:-translate-y-0.5"
@@ -839,12 +784,12 @@ export default function AnfrageWizard() {
             {isSubmitting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Wird gesendet…
+                <span role="status">{sendestatus || "Wird gesendet…"}</span>
               </>
             ) : (
               <>
                 <Send className="w-4 h-4" />
-                Anfrage absenden
+                {vorschau ? "Vorschau abschließen" : "Anfrage absenden"}
               </>
             )}
           </button>
