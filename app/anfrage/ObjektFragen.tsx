@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { ARBEITEN, DATEITYPEN, GEBAEUDEARTEN, MIETARTIKEL, MAX_ANLAGEN, MAX_DATEI, MERKMALE, SEITEN, type Objekt } from "@/lib/anfrage-objekt";
 import { useState } from "react";
 
@@ -10,9 +10,9 @@ type Props = {
 
 function Auswahl({ text, aktiv, waehlen }: { text: string; aktiv: boolean; waehlen: () => void }) {
   return <button type="button" aria-pressed={aktiv} onClick={waehlen}
-    className={`flex items-center gap-2 rounded-xl border-2 px-4 py-3 text-left text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sig-blue ${aktiv ? "border-sig-blue bg-sig-blue-50 text-sig-blue-dark" : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"}`}>
-    <span aria-hidden="true" className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${aktiv ? "border-sig-blue bg-sig-blue text-white" : "border-slate-300"}`}>
-      {aktiv && <Check size={13} />}
+    className={`flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-xl border-2 border-solid px-4 py-3 text-left text-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sig-navy ${aktiv ? "border-sig-blue-dark bg-sig-blue-100 text-sig-navy" : "border-slate-500 bg-white text-slate-800 hover:border-sig-blue-dark hover:bg-sig-blue-50"}`}>
+    <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-solid ${aktiv ? "border-sig-blue-dark bg-sig-blue-dark text-white" : "border-slate-500 bg-white"}`}>
+      {aktiv && <Check size={14} strokeWidth={3} />}
     </span>{text}
   </button>;
 }
@@ -59,7 +59,9 @@ export function GebaeudeFragen({ objekt: o, update }: Props) {
         <Auswahl key={g} text={g} aktiv={g === o.gebaeudeart} waehlen={() => update("gebaeudeart", g === o.gebaeudeart ? "" : g)} />)}</div>
       {o.gebaeudeart === "Sonstiges" && <Feld titel="Was für ein Gebäude ist es?" wert={o.gebaeudeSonstiges} eingabe={v => update("gebaeudeSonstiges", v)} />}
     </Gruppe>
-    <button type="button" className="py-2 text-left text-sm font-semibold text-sig-blue-dark underline" onClick={() => update("anfrageart", "miete")}>Gerüst incl. Hänger zum Selbstaufbau, Bauaufzug oder Bauzaun mieten</button>
+    <button type="button" className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-xl border-2 border-solid border-slate-500 bg-white px-4 py-3 text-left text-sm font-semibold text-sig-blue-dark hover:border-sig-blue-dark hover:bg-sig-blue-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sig-navy" onClick={() => update("anfrageart", "miete")}>
+      Gerüst incl. Hänger zum Selbstaufbau, Bauaufzug oder Bauzaun mieten <ChevronRight size={18} className="shrink-0" aria-hidden="true" />
+    </button>
     <Gruppe titel="Ist das Gebäude bereits gebaut oder in Planung?">
       <div className="flex flex-wrap gap-2">{(["Bestehendes Gebäude", "Neubau / in Planung"] as const).map(g =>
         <Auswahl key={g} text={g} aktiv={g === o.gebaeude} waehlen={() => update("gebaeude", o.gebaeude === g ? "" : g)} />)}</div>
@@ -78,9 +80,9 @@ export function GebaeudeFragen({ objekt: o, update }: Props) {
       </Gruppe>}
     <Gruppe titel="Arbeitsbereich"><div className="flex flex-wrap gap-2">
       {([["aussen", "Außen"], ["innen", "Innen"], ["beides", "Innen und außen"]] as const).map(([v, t]) =>
-        <Auswahl key={v} text={t} aktiv={v === o.bereich} waehlen={() => update("bereich", v)} />)}
+        <Auswahl key={v} text={t} aktiv={v === o.bereich} waehlen={() => update("bereich", v === o.bereich ? "" : v)} />)}
     </div></Gruppe>
-    {o.bereich !== "aussen" && <Feld titel="In welchem Raum oder Bereich wird gearbeitet?" wert={o.raum} eingabe={v => update("raum", v)} />}
+    {(o.bereich === "innen" || o.bereich === "beides") && <Feld titel="In welchem Raum oder Bereich wird gearbeitet?" wert={o.raum} eingabe={v => update("raum", v)} />}
   </div>;
 }
 

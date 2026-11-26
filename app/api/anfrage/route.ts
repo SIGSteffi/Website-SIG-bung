@@ -118,14 +118,14 @@ export async function POST(req: NextRequest) {
     }
     const anlagen = anlagenliste ?? uploads.map(upload => upload.info);
     const angaben = objektAngaben(o).map(i => i.label + ": " + i.value);
-    const aussen = o.bereich !== "innen";
+    const aussen = o.bereich === "aussen" || o.bereich === "beides";
     const seiten = o.rundherum ? SEITEN : o.seiten;
     const laengen = seiten.filter(s => o.laengen[s]).map(s => s + ": " + o.laengen[s] + " m");
     const row = {
       ...kontakt, geruest_typ: o.anfrageart ? (miete ? "miete" : "offen") : kontakt.geruest_typ ?? "offen",
       zusatzleistungen: miete ? [] : kontakt.zusatzleistungen,
       status: "neu", projektart: miete ? o.mietartikel!.join(" und ") + " mieten" : arbeitsliste(o) || "Noch offen",
-      innen_aussen: miete ? "offen" : o.bereich, gehweg_betroffen: o.merkmale.includes("Gerüst steht auf öffentlichem Gehweg oder Straße"),
+      innen_aussen: miete ? "offen" : o.bereich || "offen", gehweg_betroffen: o.merkmale.includes("Gerüst steht auf öffentlichem Gehweg oder Straße"),
       gebaeude_hoehe: null,
       geruest_laenge: aussen ? laengen.join(", ") || null : null, etagen: aussen ? o.etagen || null : null,
       besonderheiten: [...angaben, kontakt.besonderheiten].filter(Boolean).join("\n"),

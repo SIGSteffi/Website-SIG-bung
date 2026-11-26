@@ -28,7 +28,7 @@ export const objektSchema = z.object({
   arbeiten: z.array(z.enum(ARBEITEN)).max(ARBEITEN.length),
   sonstiges: textfeld,
   gebaeude: z.enum(["", "Bestehendes Gebäude", "Neubau / in Planung"]),
-  bereich: z.enum(["innen", "aussen", "beides"]),
+  bereich: z.enum(["", "innen", "aussen", "beides"]),
   seiten: z.array(z.enum(SEITEN)).max(SEITEN.length),
   rundherum: z.boolean(),
   teilabschnitt: z.boolean(),
@@ -49,7 +49,7 @@ export const objektSchema = z.object({
 export type Objekt = z.infer<typeof objektSchema>;
 export const leeresObjekt: Objekt = {
   anfrageart: "geruest", mietartikel: [], gebaeudeart: "", gebaeudeSonstiges: "", umfang: "", gebaeudeumfang: "",
-  arbeiten: [], sonstiges: "", gebaeude: "", bereich: "aussen", seiten: [],
+  arbeiten: [], sonstiges: "", gebaeude: "", bereich: "", seiten: [],
   rundherum: false, teilabschnitt: false, abschnitt: "", laengen: {},
   arbeitshoehe: "", bisDach: false, rinne: "", giebel: false, spitze: "",
   etagen: "", raum: "", raumhoehe: "", merkmale: [],
@@ -71,9 +71,10 @@ export function sichtbareAngaben(o: Objekt): Objekt {
       mietSonstiges: o.mietartikel?.includes("Sonstiges") ? o.mietSonstiges?.trim() : undefined,
     };
   }
-  const aussen = o.bereich !== "innen";
-  const innen = o.bereich !== "aussen";
-  const teilbereich = aussen && o.umfang === "teilbereich";
+  const aussen = o.bereich === "aussen" || o.bereich === "beides";
+  const innen = o.bereich === "innen" || o.bereich === "beides";
+  // Building sides are answered before the optional work area.
+  const teilbereich = o.bereich !== "innen" && o.umfang === "teilbereich";
   const seiten = teilbereich ? o.seiten : [];
   if (o.formularversion === 2) {
     return {
@@ -114,7 +115,8 @@ export function objektAngaben(o: Objekt) {
     add("Gebäudeart", o.gebaeudeart === "Sonstiges" && o.gebaeudeSonstiges?.trim() ? "Sonstiges – " + o.gebaeudeSonstiges.trim() : o.gebaeudeart);
   }
   add(o.anfrageart ? "Bauzustand" : "Gebäude", o.gebaeude);
-  const bereich = { innen: "Innen", aussen: "Außen", beides: "Innen und außen" }[o.bereich];
+  const bereich = { "": "", innen: "Innen", aussen: "Außen", beides: "Innen und außen" }[o.bereich];
+  const innen = o.bereich === "innen" || o.bereich === "beides";
   const einruestung = o.umfang === "komplett" ? "Komplettes Gebäude" : o.umfang === "teilbereich" ? "Nur Teilbereich" : "";
   if (o.formularversion === 2) {
     add("Einrüstung", einruestung);
@@ -123,13 +125,13 @@ export function objektAngaben(o: Objekt) {
       add("Gebäudeseiten", o.seiten.join(", "));
       add("Beschreibung des Teilbereichs", o.abschnitt);
     }
-    if (o.bereich !== "aussen") add("Innenbereich", o.raum);
+    if (innen) add("Innenbereich", o.raum);
     add("Vor Ort", o.merkmale.map(m => m === "Sonstiges" && o.vorOrtSonstiges?.trim()
       ? "Sonstiges – " + o.vorOrtSonstiges.trim() : m).join(", "));
     return items;
   }
   add("Bereich", bereich);
-  if (o.bereich !== "innen") {
+  if (o.bereich === "aussen" || o.bereich === "beides") {
     const seiten = o.anfrageart ? (o.umfang === "teilbereich" ? o.seiten : []) : (o.rundherum ? SEITEN : o.seiten);
     if (o.anfrageart) {
       add("Einrüstung", einruestung);
@@ -148,7 +150,7 @@ export function objektAngaben(o: Objekt) {
     }
     add("Geschosse", o.etagen);
   }
-  if (o.bereich !== "aussen") {
+  if (innen) {
     add("Innenbereich", o.raum);
     add("Raumhöhe (m)", o.raumhoehe);
   }

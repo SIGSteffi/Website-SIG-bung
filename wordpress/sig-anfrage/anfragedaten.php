@@ -76,7 +76,7 @@ function sig_anfrage_zeilen(array $data) {
             $rows['Beschreibung des Teilbereichs'] = sig_anfrage_feld($obj, 'abschnitt');
         }
         $rows['Arbeitsbereich'] = $bereiche[$bereich] ?? '';
-        if ($bereich !== 'aussen') {
+        if ($bereich === 'innen' || $bereich === 'beides') {
             $rows['Innenbereich'] = sig_anfrage_feld($obj, 'raum');
         }
         $arbeiten = sig_anfrage_liste($obj, 'arbeiten', 10);

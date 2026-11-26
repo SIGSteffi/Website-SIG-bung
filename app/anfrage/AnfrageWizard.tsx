@@ -90,14 +90,14 @@ function OptionCard({
       onClick={onClick}
       aria-pressed={selected}
       className={cn(
-        "relative w-full text-left rounded-2xl border-2 p-5 transition-all duration-150",
+        "relative w-full cursor-pointer text-left rounded-2xl border-2 border-solid p-5 transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sig-navy",
         selected
-          ? "border-sig-blue bg-sig-blue-50 shadow-md shadow-sig-blue/10"
-          : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm"
+          ? "border-sig-blue-dark bg-sig-blue-100"
+          : "border-slate-500 bg-white hover:border-sig-blue-dark hover:bg-sig-blue-50"
       )}
     >
       {selected && (
-        <div className="absolute top-3 right-3 w-6 h-6 rounded-full bg-sig-blue flex items-center justify-center">
+        <div className="absolute top-3 right-3 w-6 h-6 rounded-full bg-sig-blue-dark flex items-center justify-center">
           <CheckCircle className="w-4 h-4 text-white" />
         </div>
       )}
@@ -134,16 +134,16 @@ function CheckboxCard({
       aria-pressed={checked}
       onClick={() => onChange(!checked)}
       className={cn(
-        "flex items-center gap-3 w-full text-left rounded-xl border-2 px-4 py-3 transition-all",
+        "flex min-h-11 cursor-pointer items-center gap-3 w-full text-left rounded-xl border-2 border-solid px-4 py-3 transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sig-navy",
         checked
-          ? "border-sig-blue bg-sig-blue-50"
-          : "border-slate-200 bg-white hover:border-slate-300"
+          ? "border-sig-blue-dark bg-sig-blue-100"
+          : "border-slate-500 bg-white hover:border-sig-blue-dark hover:bg-sig-blue-50"
       )}
     >
       <div
         className={cn(
-          "w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-colors",
-          checked ? "border-sig-blue bg-sig-blue" : "border-slate-300"
+          "w-5 h-5 rounded-md border-2 border-solid flex items-center justify-center flex-shrink-0 transition-colors",
+          checked ? "border-sig-blue-dark bg-sig-blue-dark" : "border-slate-500 bg-white"
         )}
       >
         {checked && <CheckCircle className="w-3.5 h-3.5 text-white" />}

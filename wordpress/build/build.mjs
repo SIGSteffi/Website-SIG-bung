@@ -39,10 +39,10 @@ const globals = resolve(root, "app/globals.css");
 const css = (await readFile(globals, "utf8")).replace('@import "tailwindcss";',
   '@import "tailwindcss" source(none);\n@source "./anfrage/AnfrageWizard.tsx";\n@source "./anfrage/ObjektFragen.tsx";') + `
   :host { display: block; color-scheme: light; }
-  .sig-formular { margin-inline: auto; max-width: 52rem; padding: clamp(.75rem, 3vw, 2rem);
+  .sig-formular { --tw-border-style: solid; margin-inline: auto; max-width: 52rem; padding: clamp(.75rem, 3vw, 2rem);
     color: #081c3f; background: white; font: 400 1rem/1.5 system-ui, sans-serif; text-align: left; }
   .sig-formular button:enabled { cursor: pointer; }
-  .sig-formular :focus-visible { outline: 2px solid #1d7898; outline-offset: 3px; }
+  .sig-formular :focus-visible { outline: 3px solid #081c3f; outline-offset: 3px; }
   @media (prefers-reduced-motion: reduce) {
     .sig-formular *, .sig-formular *::before, .sig-formular *::after { transition-duration: 0s; animation-duration: 0s; }
   }`;
