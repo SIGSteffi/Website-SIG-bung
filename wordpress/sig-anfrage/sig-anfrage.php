@@ -9,6 +9,7 @@ defined('ABSPATH') || exit;
 
 require_once __DIR__ . '/anfragedaten.php';
 require_once __DIR__ . '/speicher.php';
+require_once __DIR__ . '/navigation.php';
 
 // Must-use plugins are loaded directly by WordPress and have no activation hook.
 add_action('init', 'sig_anfrage_einrichten', 20);
