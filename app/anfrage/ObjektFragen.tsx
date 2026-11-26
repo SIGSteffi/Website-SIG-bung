@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
-import { ARBEITEN, DATEITYPEN, MAX_ANLAGEN, MAX_DATEI, MERKMALE, SEITEN, dacharbeiten, type Objekt } from "@/lib/anfrage-objekt";
+import { ARBEITEN, DATEITYPEN, GEBAEUDEARTEN, MIETARTIKEL, MAX_ANLAGEN, MAX_DATEI, MERKMALE, SEITEN, type Objekt } from "@/lib/anfrage-objekt";
 import { useState } from "react";
 
 type Props = {
@@ -25,12 +25,11 @@ function Gruppe({ titel, hinweis, children }: { titel: string; hinweis?: string;
   </fieldset>;
 }
 
-function Feld({ titel, wert, eingabe, meter = false }: {
-  titel: string; wert?: string; eingabe: (s: string) => void; meter?: boolean;
+function Feld({ titel, wert, eingabe }: {
+  titel: string; wert?: string; eingabe: (s: string) => void;
 }) {
   return <label className="block text-sm font-medium text-slate-700">{titel}
-    <input value={wert ?? ""} onChange={e => eingabe(e.target.value)} maxLength={meter ? 40 : 500}
-      inputMode={meter ? "decimal" : "text"}
+    <input value={wert ?? ""} onChange={e => eingabe(e.target.value)} maxLength={500}
       className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2.5 text-slate-900 focus:ring-2 focus:ring-sig-blue" />
   </label>;
 }
@@ -39,70 +38,81 @@ function umschalten<T>(werte: T[], wert: T) {
   return werte.includes(wert) ? werte.filter(v => v !== wert) : [...werte, wert];
 }
 
-export function ArbeitenFrage({ objekt, update }: Props) {
-  return <div className="space-y-5">
-    <h2 className="text-xl font-black text-slate-900">Welche Arbeiten sind geplant?</h2>
-    <p className="text-slate-600">Mehrfachauswahl möglich. Falls Sie nur eine Gerüstlösung anfragen oder noch unsicher sind, können Sie direkt weitergehen.</p>
-    <div className="grid gap-2 sm:grid-cols-2">
-      {ARBEITEN.map(a => <Auswahl key={a} text={a} aktiv={objekt.arbeiten.includes(a)} waehlen={() => update("arbeiten", umschalten(objekt.arbeiten, a))} />)}
-    </div>
-    {objekt.arbeiten.includes("Sonstiges") && <Feld titel="Welche anderen Arbeiten sind geplant?" wert={objekt.sonstiges} eingabe={v => update("sonstiges", v)} />}
+export function MietFrage({ objekt, update, fehler }: Props & { fehler?: string }) {
+  return <div className="space-y-4">
+    <h2 className="text-xl font-black text-slate-900">Was möchten Sie mieten?</h2>
+    <p className="text-sm text-slate-600">Sie können mehrere Mietgegenstände auswählen.</p>
+    <div className="flex flex-wrap gap-2">{MIETARTIKEL.map(m =>
+      <Auswahl key={m} text={m} aktiv={!!objekt.mietartikel?.includes(m)} waehlen={() => update("mietartikel", umschalten(objekt.mietartikel ?? [], m))} />)}</div>
+    {objekt.mietartikel?.includes("Sonstiges") && <Feld titel="Welches weitere Mietgut wünschen Sie?" wert={objekt.mietSonstiges} eingabe={v => update("mietSonstiges", v)} />}
+    {fehler && !objekt.mietartikel?.length && <p role="alert" className="text-sm text-red-700">{fehler}</p>}
+    <button type="button" className="py-2 text-sm font-semibold text-sig-blue-dark underline" onClick={() => update("anfrageart", "geruest")}>Zur Gerüstanfrage</button>
   </div>;
 }
 
-export function GebaeudeFragen({ objekt: o, update, dateien, dateienWaehlen }: Props & {
-  dateien: File[]; dateienWaehlen: (dateien: File[]) => void;
-}) {
-  const [dateifehler, setDateifehler] = useState("");
-  const seiten = o.rundherum ? SEITEN : o.seiten;
-  const dach = dacharbeiten(o);
+export function GebaeudeFragen({ objekt: o, update }: Props) {
+  const seiten = o.seiten;
   return <div className="space-y-6">
-    <h2 className="text-xl font-black text-slate-900">Wo wird gearbeitet?</h2>
-    <Gruppe titel="Um welches Gebäude geht es?">
+    <h2 className="text-xl font-black text-slate-900">Was soll eingerüstet werden?</h2>
+    <Gruppe titel="Gebäudeart">
+      <div className="flex flex-wrap gap-2">{GEBAEUDEARTEN.map(g =>
+        <Auswahl key={g} text={g} aktiv={g === o.gebaeudeart} waehlen={() => update("gebaeudeart", g === o.gebaeudeart ? "" : g)} />)}</div>
+      {o.gebaeudeart === "Sonstiges" && <Feld titel="Was für ein Gebäude ist es?" wert={o.gebaeudeSonstiges} eingabe={v => update("gebaeudeSonstiges", v)} />}
+    </Gruppe>
+    <button type="button" className="py-2 text-left text-sm font-semibold text-sig-blue-dark underline" onClick={() => update("anfrageart", "miete")}>Gerüst incl. Hänger zum Selbstaufbau, Bauaufzug oder Bauzaun mieten</button>
+    <Gruppe titel="Ist das Gebäude bereits gebaut oder in Planung?">
       <div className="flex flex-wrap gap-2">{(["Bestehendes Gebäude", "Neubau / in Planung"] as const).map(g =>
         <Auswahl key={g} text={g} aktiv={g === o.gebaeude} waehlen={() => update("gebaeude", o.gebaeude === g ? "" : g)} />)}</div>
     </Gruppe>
+      <Gruppe titel="Soll das komplette Gebäude oder nur ein Teilbereich eingerüstet werden?">
+        <div className="flex flex-wrap gap-2">
+          <Auswahl text="Komplettes Gebäude" aktiv={o.umfang === "komplett"} waehlen={() => update("umfang", "komplett")} />
+          <Auswahl text="Nur Teilbereich" aktiv={o.umfang === "teilbereich"} waehlen={() => update("umfang", "teilbereich")} />
+        </div>
+      </Gruppe>
+      {o.bereich !== "innen" && o.umfang === "teilbereich" && <Gruppe titel="Welche Gebäudeseiten sind betroffen?" hinweis="Mehrfachauswahl möglich. Links und rechts von der Straße aus gesehen.">
+        <div className="flex flex-wrap gap-2">{SEITEN.map(s =>
+          <Auswahl key={s} text={s} aktiv={seiten.includes(s)} waehlen={() => update("seiten", umschalten(o.seiten, s))} />)}
+        </div>
+        <Feld titel="Welcher Abschnitt ist gemeint? (optional)" wert={o.abschnitt} eingabe={v => update("abschnitt", v)} />
+      </Gruppe>}
     <Gruppe titel="Arbeitsbereich"><div className="flex flex-wrap gap-2">
       {([["aussen", "Außen"], ["innen", "Innen"], ["beides", "Innen und außen"]] as const).map(([v, t]) =>
         <Auswahl key={v} text={t} aktiv={v === o.bereich} waehlen={() => update("bereich", v)} />)}
     </div></Gruppe>
-    {o.bereich !== "innen" && <>
-      <Gruppe titel="Welche Gebäudeseiten sind betroffen?" hinweis="Links und rechts von der Straße aus gesehen.">
-        <div className="flex flex-wrap gap-2">{SEITEN.map(s =>
-          <Auswahl key={s} text={s} aktiv={seiten.includes(s)} waehlen={() => {
-            update("seiten", umschalten([...seiten], s)); update("rundherum", false);
-          }} />)}
-          <Auswahl text="Rundherum" aktiv={o.rundherum} waehlen={() => {
-            update("seiten", []); update("rundherum", !o.rundherum);
-          }} />
-        </div>
-        <Auswahl text="Nur ein Teil der Fassade" aktiv={o.teilabschnitt} waehlen={() => update("teilabschnitt", !o.teilabschnitt)} />
-        {o.teilabschnitt && <Feld titel="Welcher Abschnitt ist gemeint?" wert={o.abschnitt} eingabe={v => update("abschnitt", v)} />}
-      </Gruppe>
-      <Gruppe titel="Wie groß ist der Arbeitsbereich ungefähr?" hinweis="Schätzwerte reichen. Unbekannte Maße können Sie freilassen oder ein Foto, eine Zeichnung oder einen Bauplan ergänzen.">
-        <div className="grid gap-3 sm:grid-cols-2">
-          {seiten.map(s => <Feld key={s} titel={`Länge · ${s} (m)`} wert={o.laengen[s]} meter eingabe={v => update("laengen", { ...o.laengen, [s]: v })} />)}
-          <Feld titel="Bis zu welcher Höhe wird gearbeitet? (m)" wert={o.arbeitshoehe} meter eingabe={v => update("arbeitshoehe", v)} />
-          <Feld titel="Anzahl der Geschosse" wert={o.etagen} meter eingabe={v => update("etagen", v)} />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {!dach && <Auswahl text="Arbeiten bis zur Dachkante" aktiv={o.bisDach} waehlen={() => update("bisDach", !o.bisDach)} />}
-          <Auswahl text="Arbeiten bis zur Giebelspitze" aktiv={o.giebel} waehlen={() => update("giebel", !o.giebel)} />
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {(dach || o.bisDach || o.giebel) && <Feld titel="Höhe vom Boden bis zur Dachrinne / Dachkante (m)" wert={o.rinne} meter eingabe={v => update("rinne", v)} />}
-          {o.giebel && <Feld titel="Höhe vom Boden bis zur Giebelspitze (m)" wert={o.spitze} meter eingabe={v => update("spitze", v)} />}
-        </div>
-      </Gruppe>
-    </>}
-    {o.bereich !== "aussen" && <Gruppe titel="Wo im Gebäude wird gearbeitet?"><div className="grid gap-3 sm:grid-cols-2">
-      <Feld titel="Raum oder Bereich" wert={o.raum} eingabe={v => update("raum", v)} />
-      <Feld titel="Ungefähre Raumhöhe (m)" wert={o.raumhoehe} meter eingabe={v => update("raumhoehe", v)} />
-    </div></Gruppe>}
-    <Gruppe titel="Was sollten wir vor Ort wissen?"><div className="flex flex-wrap gap-2">
-      {MERKMALE.map(m => <Auswahl key={m} text={m} aktiv={o.merkmale.includes(m)} waehlen={() => update("merkmale", umschalten(o.merkmale, m))} />)}
-    </div></Gruppe>
-    <Gruppe titel="Fotos, Zeichnungen oder Bauplan (optional/hilfreich)" hinweis={`Bis zu ${MAX_ANLAGEN} Dateien als JPG, PNG oder PDF, je maximal 3 MB. Sie können mehrere Dateien auf einmal oder nacheinander hinzufügen.`}>
+    {o.bereich !== "aussen" && <Feld titel="In welchem Raum oder Bereich wird gearbeitet?" wert={o.raum} eingabe={v => update("raum", v)} />}
+  </div>;
+}
+
+export function ArbeitenFrage({ objekt: o, update }: Props) {
+  return <div className="space-y-5">
+    <h2 className="text-xl font-black text-slate-900">Welche Arbeiten sind geplant?</h2>
+    <p className="text-sm text-slate-600">Mehrfachauswahl möglich. Wenn Sie noch unsicher sind, können Sie direkt weitergehen.</p>
+    <div className="grid gap-2 sm:grid-cols-2">{ARBEITEN.map(a =>
+      <Auswahl key={a} text={a} aktiv={o.arbeiten.includes(a)} waehlen={() => update("arbeiten", umschalten(o.arbeiten, a))} />)}</div>
+    {o.arbeiten.includes("Sonstiges") && <Feld titel="Welche anderen Arbeiten sind geplant?" wert={o.sonstiges} eingabe={v => update("sonstiges", v)} />}
+    <Gruppe titel="Was sollten wir vor Ort wissen?">
+      <div className="flex flex-wrap gap-2">
+        {MERKMALE.map(m => <Auswahl key={m} text={m} aktiv={o.merkmale.includes(m)} waehlen={() => update("merkmale", umschalten(o.merkmale, m))} />)}
+      </div>
+      {o.merkmale.includes("Sonstiges") && <label className="block text-sm font-medium text-slate-700">
+        Welche weitere Besonderheit gibt es vor Ort?
+        <textarea rows={3} maxLength={500} value={o.vorOrtSonstiges ?? ""} onChange={e => update("vorOrtSonstiges", e.target.value)}
+          className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2.5 text-slate-900 focus:ring-2 focus:ring-sig-blue" />
+      </label>}
+    </Gruppe>
+  </div>;
+}
+
+export function AnlagenFrage({ dateien, dateienWaehlen, maxDatei = MAX_DATEI, maxGesamt }: {
+  dateien: File[]; dateienWaehlen: (dateien: File[]) => void; maxDatei?: number; maxGesamt?: number;
+}) {
+  const [dateifehler, setDateifehler] = useState("");
+  const mib = 1024 * 1024;
+  const einzelLimit = `${maxDatei / mib} ${maxGesamt ? "MiB" : "MB"}`;
+  const gesamtHinweis = maxGesamt ? `, zusammen maximal ${maxGesamt / mib} MiB` : "";
+  const ausgewaehlteBytes = dateien.reduce((summe, datei) => summe + datei.size, 0);
+  return <Gruppe titel="Fotos, Zeichnungen oder Bauplan (optional/hilfreich)" hinweis={`Bis zu ${MAX_ANLAGEN} Dateien als JPG, PNG oder PDF, je maximal ${einzelLimit}${gesamtHinweis}. Sie können mehrere Dateien auf einmal oder nacheinander hinzufügen.`}>
       <label className="inline-block cursor-pointer rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold focus-within:ring-2 focus-within:ring-sig-blue">
         {dateien.length ? "Weitere Dateien hinzufügen" : "Dateien auswählen"}
         <input type="file" multiple className="sr-only" accept={DATEITYPEN.join(",")} onChange={event => {
@@ -110,14 +120,18 @@ export function GebaeudeFragen({ objekt: o, update, dateien, dateienWaehlen }: P
           event.target.value = "";
           if (!auswahl.length) return;
           const liste = [...dateien];
+          let gesamt = ausgewaehlteBytes;
           const fehler: string[] = [];
           for (const datei of auswahl) {
-            if (!DATEITYPEN.includes(datei.type) || !datei.size || datei.size > MAX_DATEI) {
-              fehler.push(datei.name + " – bitte als JPG, PNG oder PDF bis 3 MB auswählen.");
+            if (!DATEITYPEN.includes(datei.type) || !datei.size || datei.size > maxDatei) {
+              fehler.push(`${datei.name} – bitte als JPG, PNG oder PDF bis ${einzelLimit} auswählen.`);
             } else if (liste.length >= MAX_ANLAGEN) {
               fehler.push(datei.name + " – die Höchstzahl von " + MAX_ANLAGEN + " Dateien ist erreicht.");
+            } else if (maxGesamt !== undefined && gesamt + datei.size > maxGesamt) {
+              fehler.push(`${datei.name} wurde ausgelassen. Die Anhänge dürfen zusammen höchstens ${maxGesamt / mib} MiB groß sein. Sie können eine Datei entfernen oder verkleinern.`);
             } else {
               liste.push(datei);
+              gesamt += datei.size;
             }
           }
           dateienWaehlen(liste);
@@ -133,6 +147,5 @@ export function GebaeudeFragen({ objekt: o, update, dateien, dateienWaehlen }: P
             }}>Entfernen</button>
         </li>)}</ul>}
       {dateifehler && <p role="alert" className="whitespace-pre-line break-words text-sm text-red-700">{dateifehler}</p>}
-    </Gruppe>
-  </div>;
+    </Gruppe>;
 }

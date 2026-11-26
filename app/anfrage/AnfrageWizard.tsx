@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { ArbeitenFrage, GebaeudeFragen } from "./ObjektFragen";
+import { AnlagenFrage, ArbeitenFrage, GebaeudeFragen, MietFrage } from "./ObjektFragen";
 import { arbeitsliste, leeresObjekt, objektAngaben, sichtbareAngaben, type Objekt } from "@/lib/anfrage-objekt";
 import { useForm } from "react-hook-form";
 import { zodResolver as _zodResolver } from "@hookform/resolvers/zod";
@@ -18,47 +17,25 @@ import {
   Send,
   AlertCircle,
   Loader2,
-  User,
   Building,
   Factory,
   Landmark,
   Home,
-  Construction,
-  HardHat,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
 const schema = z.object({
-  // Schritt 1
   kundentyp: z.enum(["privat", "gewerbe", "industrie", "oeffentlich"], { error: "Bitte wählen Sie einen Kundentyp." }).refine(
     (v) => !!v,
     { message: "Bitte wählen Sie einen Kundentyp" }
   ),
-  // Schritt 3
-  geruest_typ: z
-    .enum([
-      "fassade",
-      "raum",
-      "fahr",
-      "flucht",
-      "treppen",
-      "tunnel",
-      "wetter",
-      "sonder",
-      "bauzaun",
-      "beratung",
-    ], { error: "Bitte wählen Sie eine Gerüstlösung." })
-    .refine((v) => !!v, { message: "Bitte wählen Sie eine Gerüstlösung" }),
-  // Schritt 4
   baustellen_adresse: z.string().trim().max(1000).min(5, "Bitte geben Sie die Baustellenadresse ein"),
   starttermin: z.string().optional(),
   standzeit: z.string().optional(),
   besonderheiten: z.string().optional(),
-  // Schritt 5
   zusatzleistungen: z.array(z.string()).default([]),
-  // Schritt 6
   firma: z.string().optional(),
   name: z.string().trim().max(300).min(2, "Bitte geben Sie Ihren Namen ein"),
   email: z.string().trim().max(320).email("Bitte geben Sie eine gültige E-Mail-Adresse ein"),
@@ -72,19 +49,6 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>;
 
 // ─── Step config ──────────────────────────────────────────────────────────────
-
-const LOESUNGEN = [
-  { value: "fassade", icon: Building, title: "Fassadengerüst" },
-  { value: "raum", icon: Factory, title: "Raumgerüst" },
-  { value: "fahr", icon: ChevronRight, title: "Fahrgerüst" },
-  { value: "flucht", icon: HardHat, title: "Fluchttreppe" },
-  { value: "treppen", icon: ChevronRight, title: "Treppenturm" },
-  { value: "tunnel", icon: Construction, title: "Fußgängertunnel" },
-  { value: "wetter", icon: Home, title: "Wetterschutzdach" },
-  { value: "sonder", icon: Landmark, title: "Sonderkonstruktion" },
-  { value: "bauzaun", icon: HardHat, title: "Bauzaun" },
-  { value: "beratung", icon: User, title: "Beratung gewünscht" },
-];
 
 const KUNDEN = [
   { value: "privat", icon: Home, title: "Privatkunde", desc: "Haus, Wohnung, privates Objekt" },
@@ -102,15 +66,8 @@ const STANDZEITEN: Record<string, string> = {
   ">6m": "Mehr als 6 Monate"
 };
 
-const STEPS = [
-  "Arbeiten",
-  "Gebäude",
-  "Gerüstlösung",
-  "Projektdaten",
-  "Extras",
-  "Kontakt",
-  "Zusammenfassung",
-];
+const GERUEST_SCHRITTE = ["Gebäude", "Arbeiten", "Projektdaten", "Extras", "Kontakt", "Zusammenfassung"];
+const MIET_SCHRITTE = ["Miete", "Projektdaten", "Kontakt", "Zusammenfassung"];
 
 // ─── Option cards ─────────────────────────────────────────────────────────────
 
@@ -200,17 +157,24 @@ function CheckboxCard({
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean }) {
-  const [objekt, setObjekt] = useState<Objekt>(leeresObjekt);
+type WordPressFormular = { endpoint: string; datenschutz: string; startseite: string };
+
+export default function AnfrageWizard({ vorschau = false, wordpress }: { vorschau?: boolean; wordpress?: WordPressFormular }) {
+  const [objekt, setObjekt] = useState<Objekt>({ ...leeresObjekt, formularversion: 2 });
   const [dateien, setDateien] = useState<File[]>([]);
   const [sendestatus, setSendestatus] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
-  const letzterSchritt = useRef(0);
+  const letzterSchritt = useRef("Gebäude");
   const vorgang = useRef("");
   const update = <K extends keyof Objekt>(feld: K, wert: Objekt[K]) =>
     setObjekt(alt => ({ ...alt, [feld]: wert }));
   const [step, setStep] = useState(0);
+  const [mietFehler, setMietFehler] = useState("");
+  const miete = objekt.anfrageart === "miete";
+  const schritte = miete ? MIET_SCHRITTE : GERUEST_SCHRITTE;
+  const schritt = schritte[step];
   const [submitted, setSubmitted] = useState(false);
+  const [referenz, setReferenz] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -230,38 +194,35 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
 
   const values = watch();
   useEffect(() => {
-    if (letzterSchritt.current === step) return;
-    letzterSchritt.current = step;
+    if (letzterSchritt.current === schritt) return;
+    letzterSchritt.current = schritt;
     const titel = formRef.current?.querySelector("h2");
     if (titel) {
       titel.tabIndex = -1;
       titel.focus({ preventScroll: true });
       formRef.current?.scrollIntoView({ block: "start" });
     }
-  }, [step]);
+  }, [schritt]);
 
   const validateStep = async () => {
-    const fieldsByStep: (keyof FormData)[][] = [
-      [],
-      [],
-      ["geruest_typ"],
-      ["baustellen_adresse"],
-      ["zusatzleistungen"],
-      ["kundentyp", "name", "email", "telefon", "dsgvo"],
-      [],
-    ];
-    return fieldsByStep[step].length === 0 || await trigger(fieldsByStep[step]);
+    if (schritt === "Miete" && !objekt.mietartikel?.length) {
+      setMietFehler("Bitte wählen Sie mindestens einen Mietgegenstand aus.");
+      return false;
+    }
+    if (schritt === "Projektdaten") return trigger("baustellen_adresse");
+    if (schritt === "Kontakt") return trigger(["kundentyp", "name", "email", "telefon", "dsgvo"]);
+    return true;
   };
 
   const next = async () => {
     const ok = await validateStep();
-    if (ok) setStep((s) => Math.min(s + 1, STEPS.length - 1));
+    if (ok) setStep((s) => Math.min(s + 1, schritte.length - 1));
   };
 
   const back = () => setStep((s) => Math.max(s - 1, 0));
 
   const onSubmit = async (data: FormData) => {
-    if (step !== STEPS.length - 1 || isSubmitting) return;
+    if (step !== schritte.length - 1 || isSubmitting) return;
     if (vorschau) {
       setSubmitted(true);
       return;
@@ -270,12 +231,27 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
     setSubmitError(null);
     try {
       if (!vorgang.current) vorgang.current = crypto.randomUUID();
+      const anfrage = { ...data, firma: data.kundentyp === "privat" ? undefined : data.firma, zusatzleistungen: miete ? [] : data.zusatzleistungen, objekt: sichtbareAngaben(objekt), vorgang: vorgang.current };
+      if (wordpress) {
+        const body = new window.FormData();
+        body.set("anfrage", JSON.stringify({ ...anfrage, anzahlAnlagen: dateien.length }));
+        for (const datei of dateien) body.append("anlagen[]", datei);
+        const res = await fetch(wordpress.endpoint, { method: "POST", body, credentials: "same-origin" });
+        const result = await res.json().catch(() => null);
+        if (!res.ok || result?.success !== true) {
+          setSubmitError(result?.error ?? (res.status === 413 ? "Die Dateien sind zusammen zu groß. Bitte verkleinern Sie die Anhänge und versuchen Sie es erneut." : "Der Versand wurde nicht bestätigt. Bitte versuchen Sie es erneut."));
+          return;
+        }
+        setReferenz(result.referenz ?? "");
+        setSubmitted(true);
+        return;
+      }
       const anlagenliste = dateien.length > 1 ? await Promise.all(dateien.map(async datei => {
         const hash = await crypto.subtle.digest("SHA-256", await datei.arrayBuffer());
         const sha256 = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
         return { name: datei.name, size: datei.size, type: datei.type, sha256 };
       })) : undefined;
-      const json = JSON.stringify({ ...data, objekt: sichtbareAngaben(objekt), vorgang: vorgang.current, anlagenliste });
+      const json = JSON.stringify({ ...anfrage, anlagenliste });
       // Each photo travels in its own request, even when the visitor selects them together.
       for (let i = 0; i < Math.max(1, dateien.length); i++) {
         const body = new window.FormData();
@@ -319,11 +295,12 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
         <div className="w-20 h-20 bg-green-50 rounded-full flex items-center justify-center mx-auto mb-6">
           <CheckCircle className="w-10 h-10 text-green-500" />
         </div>
-        <h2 className="text-2xl font-black text-slate-900 mb-3">
+        <h2 role="status" className="text-2xl font-black text-slate-900 mb-3">
           {vorschau ? "Vorschau abgeschlossen" : "Anfrage erfolgreich eingegangen!"}
         </h2>
         <p className="text-slate-600 max-w-md mx-auto mb-8">
           {vorschau ? "Sie haben den gesamten Ablauf getestet. Ihre Angaben wurden nur in dieser Vorschau angezeigt." : "Vielen Dank für Ihre Anfrage. Wir melden uns bei Ihnen."}
+          {referenz && <span className="block mt-2">Ihre Anfragenummer: {referenz}</span>}
         </p>
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
           {vorschau ? <button type="button" className="rounded-xl bg-sig-blue px-6 py-3 font-semibold text-white" onClick={() => window.location.reload()}>Vorschau neu starten</button> : <><a
@@ -333,12 +310,12 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
             <Phone className="w-4 h-4" />
             Jetzt anrufen
           </a>
-          <Link
-            href="/"
+          <a
+            href={wordpress?.startseite ?? "/"}
             className="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-800 px-6 py-3 rounded-xl font-semibold transition-colors"
           >
             Zur Startseite
-          </Link></>}
+          </a></>}
         </div>
       </div>
     );
@@ -346,7 +323,9 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
 
   // ── Fortschrittsanzeige ───────────────────────────────────────────────────
 
-  const progress = ((step + 1) / STEPS.length) * 100;
+  const progress = ((step + 1) / schritte.length) * 100;
+  const anlagenAuswahl = <AnlagenFrage dateien={dateien} dateienWaehlen={setDateien}
+    maxDatei={wordpress ? 10 * 1024 * 1024 : undefined} maxGesamt={wordpress ? 25 * 1024 * 1024 : undefined} />;
 
   return (
     <form ref={formRef} className="scroll-mt-24" onSubmit={handleSubmit(onSubmit)} noValidate>
@@ -354,9 +333,9 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
       <div className="mb-8">
         <div className="flex items-center justify-between mb-2">
           <span aria-live="polite" className="text-sm font-medium text-slate-600">
-            Schritt {step + 1} von {STEPS.length}
+            Schritt {step + 1} von {schritte.length}
           </span>
-          <span className="text-sm font-medium text-sig-blue">{STEPS[step]}</span>
+          <span className="text-sm font-medium text-sig-blue">{schritt}</span>
         </div>
         <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
           <div
@@ -366,7 +345,7 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
         </div>
         {/* Step dots */}
         <div className="flex gap-1.5 mt-3">
-          {STEPS.map((_, i) => (
+          {schritte.map((_, i) => (
             <div
               key={i}
               className={cn(
@@ -382,41 +361,16 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
         </div>
       </div>
 
-      {step === 0 && <ArbeitenFrage objekt={objekt} update={update} />}
-      {step === 1 && <GebaeudeFragen objekt={objekt} update={update} dateien={dateien} dateienWaehlen={setDateien} />}
+      {schritt === "Gebäude" && <GebaeudeFragen objekt={objekt} update={update} />}
+      {schritt === "Miete" && <MietFrage objekt={objekt} update={update} fehler={mietFehler} />}
+      {schritt === "Arbeiten" && <div className="space-y-6">
+        <ArbeitenFrage objekt={objekt} update={update} />
+        {anlagenAuswahl}
+      </div>}
 
-      {/* ── Schritt 3: Gerüstlösung ──────────────────────────────────────────── */}
-      {step === 2 && (
+      {schritt === "Projektdaten" && (
         <div>
-          <h2 className="text-xl font-black text-slate-900 mb-2">
-            Welche Gerüstlösung brauchen Sie?
-          </h2>
-          <p className="text-slate-500 text-sm mb-6">
-            Unsicher? Wählen Sie einfach &quot;Beratung gewünscht&quot;.
-          </p>
-          {errors.geruest_typ && (
-            <p role="alert" className="text-red-500 text-sm mb-4 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4" /> {errors.geruest_typ.message}
-            </p>
-          )}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {LOESUNGEN.map((opt) => (
-              <OptionCard
-                key={opt.value}
-                icon={opt.icon}
-                title={opt.title}
-                selected={values.geruest_typ === opt.value}
-                onClick={() => setValue("geruest_typ", opt.value as FormData["geruest_typ"])}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── Schritt 4: Projektdaten ──────────────────────────────────────────── */}
-      {step === 3 && (
-        <div>
-          <h2 className="text-xl font-black text-slate-900 mb-2">Projektdetails</h2>
+          <h2 className="text-xl font-black text-slate-900 mb-2">{miete ? "Wo und wann möchten Sie mieten?" : "Projektdetails"}</h2>
           <p className="text-slate-500 text-sm mb-6">
             Je mehr Sie angeben, desto genauer kann unser Angebot werden.
           </p>
@@ -452,7 +406,7 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Voraussichtliche Standzeit
+                  {miete ? "Voraussichtliche Mietdauer" : "Voraussichtliche Standzeit"}
                 </label>
                 <select
                   {...register("standzeit")}
@@ -476,12 +430,12 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
                 className="w-full rounded-xl border border-slate-200 px-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sig-blue resize-none"
               />
             </div>
+            {miete && anlagenAuswahl}
           </div>
         </div>
       )}
 
-      {/* ── Schritt 5: Zusatzleistungen ──────────────────────────────────────── */}
-      {step === 4 && (
+      {schritt === "Extras" && (
         <div>
           <h2 className="text-xl font-black text-slate-900 mb-2">Zusatzleistungen</h2>
           <p className="text-slate-500 text-sm mb-6">
@@ -514,8 +468,7 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
         </div>
       )}
 
-      {/* ── Schritt 1: Kundentyp ─────────────────────────────────────────────── */}
-      {step === 5 && (
+      {schritt === "Kontakt" && (
         <div>
           <h2 className="text-xl font-black text-slate-900 mb-2">Für wen fragen Sie an?</h2>
           {errors.kundentyp && (
@@ -538,16 +491,15 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
         </div>
       )}
 
-      {/* ── Schritt 6: Kontakt ───────────────────────────────────────────────── */}
-      {step === 5 && (
+      {schritt === "Kontakt" && (
         <div>
           <h2 className="text-xl font-black text-slate-900 mb-2">Ihre Kontaktdaten</h2>
           <p className="text-slate-500 text-sm mb-6">
             Damit wir Ihnen Ihr Angebot zukommen lassen können.
           </p>
           <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
+            <div className={cn("grid grid-cols-1 gap-4", values.kundentyp !== "privat" && "sm:grid-cols-2")}>
+              {values.kundentyp !== "privat" && <div>
                 <label htmlFor="firma" className="block text-sm font-medium text-slate-700 mb-1.5">
                   Firma (optional)
                 </label>
@@ -557,7 +509,7 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
                   placeholder="Ihr Unternehmen"
                   className="w-full rounded-xl border border-slate-200 px-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sig-blue"
                 />
-              </div>
+              </div>}
               <div>
                 <label htmlFor="name" className="block text-sm font-medium text-slate-700 mb-1.5">
                   Name *
@@ -650,7 +602,7 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
                 </button>
                 <label htmlFor="einwilligung" className="text-sm text-slate-600 leading-relaxed">
                   Ich stimme der Verarbeitung meiner Daten zur Angebotsbearbeitung zu. Die{" "}
-                  <a href={vorschau ? "https://siggeruestbau.de/datenschutz/" : "/datenschutz"} target="_blank" rel="noreferrer" className="text-sig-blue hover:underline">
+                  <a href={wordpress?.datenschutz ?? (vorschau ? "https://siggeruestbau.de/datenschutz/" : "/datenschutz")} target="_blank" rel="noreferrer" className="text-sig-blue hover:underline">
                     Datenschutzerklärung
                   </a>{" "}
                   habe ich gelesen und akzeptiere sie. *
@@ -664,8 +616,7 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
         </div>
       )}
 
-      {/* ── Schritt 7: Zusammenfassung ───────────────────────────────────────── */}
-      {step === 6 && (
+      {schritt === "Zusammenfassung" && (
         <div>
           <h2 className="text-xl font-black text-slate-900 mb-2">Ihre Anfrage im Überblick</h2>
           <p className="text-slate-500 text-sm mb-6">
@@ -677,8 +628,8 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
                 title: "Projekt",
                 items: [
                   { label: "Kundentyp", value: KUNDEN.find(k => k.value === values.kundentyp)?.title },
-                  { label: "Geplante Arbeiten", value: arbeitsliste(objekt) || "Noch offen" },
-                  { label: "Gerüstlösung", value: LOESUNGEN.find(l => l.value === values.geruest_typ)?.title },
+                  { label: "Anfrage", value: miete ? "Miete" : "Gerüst am Gebäude" },
+                  ...(!miete ? [{ label: "Geplante Arbeiten", value: arbeitsliste(objekt) || "Noch offen" }] : []),
                 ],
               },
               {
@@ -686,15 +637,15 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
                 items: [
                   { label: "Adresse", value: values.baustellen_adresse },
                   { label: "Starttermin", value: values.starttermin || "–" },
-                  { label: "Standzeit", value: STANDZEITEN[values.standzeit ?? ""] || "–" },
+                  { label: miete ? "Mietdauer" : "Standzeit", value: STANDZEITEN[values.standzeit ?? ""] || "–" },
                 ],
               },
               {
-                title: "Gebäude und Baustelle",
+                title: miete ? "Mietdetails" : "Gebäude und Baustelle",
                 items: [
                   ...objektAngaben(objekt),
                   { label: "Weitere Besonderheiten", value: values.besonderheiten },
-                  ...dateien.map((datei, i) => ({ label: "Datei " + (i + 1), value: datei.name })),
+                  ...dateien.map((datei, i) => ({ label: (wordpress ? "Anhang " : "Datei ") + (i + 1), value: datei.name })),
                 ].filter(item => item.value),
               },
               {
@@ -703,7 +654,7 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
                   { label: "Name", value: values.name },
                   { label: "E-Mail", value: values.email },
                   { label: "Telefon", value: values.telefon },
-                  { label: "Firma", value: values.firma || "–" },
+                  ...(values.kundentyp === "privat" ? [] : [{ label: "Firma", value: values.firma || "–" }]),
                   { label: "Nachricht", value: values.nachricht || "–" },
                 ],
               },
@@ -722,7 +673,7 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
                 </dl>
               </div>
             ))}
-            {(values.zusatzleistungen?.length ?? 0) > 0 && (
+            {!miete && (values.zusatzleistungen?.length ?? 0) > 0 && (
               <div className="bg-slate-50 rounded-2xl p-5 border border-slate-100">
                 <h3 className="font-bold text-slate-700 text-sm mb-3 uppercase tracking-wide">
                   Zusatzleistungen
@@ -764,7 +715,7 @@ export default function AnfrageWizard({ vorschau = false }: { vorschau?: boolean
           Zurück
         </button>
 
-        {step < STEPS.length - 1 ? (
+        {step < schritte.length - 1 ? (
           <button
             type="button"
             key="weiter"

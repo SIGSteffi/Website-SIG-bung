@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash, createHmac } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { arbeitsliste, MAX_ANLAGEN, MAX_DATEI, objektAngaben, objektSchema, SEITEN } from "@/lib/anfrage-objekt";
+import { arbeitsliste, MAX_ANLAGEN, MAX_DATEI, objektAngaben, objektSchema, SEITEN, sichtbareAngaben } from "@/lib/anfrage-objekt";
 
 const optional = z.string().max(5000).nullish();
 const basis = z.object({
@@ -21,6 +21,7 @@ const anlageSchema = z.object({
   type: z.enum(["image/jpeg", "image/png", "application/pdf"]), sha256: z.string().regex(/^[0-9a-f]{64}$/),
 });
 const aktuell = basis.extend({
+  geruest_typ: basis.shape.geruest_typ.optional(),
   objekt: objektSchema, dsgvo: z.literal(true), vorgang: z.uuid(),
   anlagenliste: z.array(anlageSchema).min(2).max(MAX_ANLAGEN).optional(),
 });
@@ -92,7 +93,12 @@ export async function POST(req: NextRequest) {
     }
     const parsed = aktuell.safeParse(raw);
     if (!parsed.success) return fehler("Bitte prüfen Sie Ihre Anfrage und die Kontaktdaten.", 400);
-    const { objekt: o, vorgang, anlagenliste, dsgvo: einwilligung, ...kontakt } = parsed.data;
+    const { objekt, vorgang, anlagenliste, dsgvo: einwilligung, ...kontakt } = parsed.data;
+    if (objekt.formularversion === 2 && !objekt.anfrageart) return fehler("Bitte wählen Sie die Art der Anfrage.", 400);
+    const o = objekt.anfrageart ? sichtbareAngaben(objekt) : objekt;
+    if (objekt.formularversion === 2 && kontakt.kundentyp === "privat") delete kontakt.firma;
+    const miete = o.anfrageart === "miete";
+    if (miete && !o.mietartikel?.length) return fehler("Bitte wählen Sie mindestens einen Mietgegenstand.", 400);
     if (!einwilligung) return fehler("Bitte bestätigen Sie die Datenverarbeitung.", 400);
     if (anlagenliste ? (position === null || position >= anlagenliste.length || dateien.length !== 1) : position !== null) {
       return fehler("Die Datei lässt sich der Anfrage nicht zuordnen.", 400);
@@ -116,8 +122,10 @@ export async function POST(req: NextRequest) {
     const seiten = o.rundherum ? SEITEN : o.seiten;
     const laengen = seiten.filter(s => o.laengen[s]).map(s => s + ": " + o.laengen[s] + " m");
     const row = {
-      ...kontakt, status: "neu", projektart: arbeitsliste(o) || "Noch offen",
-      innen_aussen: o.bereich, gehweg_betroffen: o.merkmale.includes("Gerüst steht auf öffentlichem Gehweg oder Straße"),
+      ...kontakt, geruest_typ: o.anfrageart ? (miete ? "miete" : "offen") : kontakt.geruest_typ ?? "offen",
+      zusatzleistungen: miete ? [] : kontakt.zusatzleistungen,
+      status: "neu", projektart: miete ? o.mietartikel!.join(" und ") + " mieten" : arbeitsliste(o) || "Noch offen",
+      innen_aussen: miete ? "offen" : o.bereich, gehweg_betroffen: o.merkmale.includes("Gerüst steht auf öffentlichem Gehweg oder Straße"),
       gebaeude_hoehe: null,
       geruest_laenge: aussen ? laengen.join(", ") || null : null, etagen: aussen ? o.etagen || null : null,
       besonderheiten: [...angaben, kontakt.besonderheiten].filter(Boolean).join("\n"),

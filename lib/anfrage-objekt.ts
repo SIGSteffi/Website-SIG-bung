@@ -6,8 +6,10 @@ export const ARBEITEN = [
   "Reinigung / Inspektion", "Abbruch / Rückbau", "Sonstiges",
 ] as const;
 
+export const GEBAEUDEARTEN = ["Einfamilienhaus", "Doppel-/Reihenhaus", "Mehrfamilienhaus", "Gewerbe-/Industriegebäude", "Sonstiges"] as const;
+export const MIETARTIKEL = ["Gerüst incl. Hänger", "Bauaufzug", "Bauzaun", "Sonstiges"] as const;
 export const SEITEN = ["Straßenseite", "Hof- oder Gartenseite", "Linke Seite", "Rechte Seite"] as const;
-export const MERKMALE = ["Wintergarten oder Anbau", "Hanglage", "Enge Zufahrt", "Gehweg direkt am Haus", "Gerüst steht auf öffentlichem Gehweg oder Straße"] as const;
+export const MERKMALE = ["Wintergarten oder Anbau", "Hanglage", "Enge Zufahrt", "Gehweg direkt am Haus", "Gerüst steht auf öffentlichem Gehweg oder Straße", "Sonstiges"] as const;
 export const MAX_DATEI = 3 * 1024 * 1024;
 export const MAX_ANLAGEN = 8;
 export const DATEITYPEN = ["application/pdf", "image/jpeg", "image/png"];
@@ -15,6 +17,14 @@ const textfeld = z.string().trim().max(500);
 const mass = z.string().trim().max(40);
 
 export const objektSchema = z.object({
+  formularversion: z.literal(2).optional(),
+  anfrageart: z.enum(["geruest", "miete"]).optional(),
+  mietartikel: z.array(z.enum(MIETARTIKEL)).max(MIETARTIKEL.length).optional(),
+  mietSonstiges: textfeld.optional(),
+  gebaeudeart: z.enum(["", ...GEBAEUDEARTEN]).optional(),
+  gebaeudeSonstiges: textfeld.optional(),
+  gebaeudeumfang: mass.optional(),
+  umfang: z.enum(["", "komplett", "teilbereich"]).optional(),
   arbeiten: z.array(z.enum(ARBEITEN)).max(ARBEITEN.length),
   sonstiges: textfeld,
   gebaeude: z.enum(["", "Bestehendes Gebäude", "Neubau / in Planung"]),
@@ -33,10 +43,12 @@ export const objektSchema = z.object({
   raum: textfeld,
   raumhoehe: mass,
   merkmale: z.array(z.enum(MERKMALE)).max(MERKMALE.length),
+  vorOrtSonstiges: textfeld.optional(),
 });
 
 export type Objekt = z.infer<typeof objektSchema>;
 export const leeresObjekt: Objekt = {
+  anfrageart: "geruest", mietartikel: [], gebaeudeart: "", gebaeudeSonstiges: "", umfang: "", gebaeudeumfang: "",
   arbeiten: [], sonstiges: "", gebaeude: "", bereich: "aussen", seiten: [],
   rundherum: false, teilabschnitt: false, abschnitt: "", laengen: {},
   arbeitshoehe: "", bisDach: false, rinne: "", giebel: false, spitze: "",
@@ -53,15 +65,34 @@ export function arbeitsliste(o: Objekt) {
 
 // Keep prior answers for back navigation, but transmit only the current branch.
 export function sichtbareAngaben(o: Objekt): Objekt {
+  if (o.anfrageart === "miete") {
+    return {
+      ...leeresObjekt, formularversion: o.formularversion, anfrageart: "miete", mietartikel: o.mietartikel ?? [],
+      mietSonstiges: o.mietartikel?.includes("Sonstiges") ? o.mietSonstiges?.trim() : undefined,
+    };
+  }
   const aussen = o.bereich !== "innen";
   const innen = o.bereich !== "aussen";
-  const seiten = aussen && !o.rundherum ? o.seiten : [];
+  const teilbereich = aussen && o.umfang === "teilbereich";
+  const seiten = teilbereich ? o.seiten : [];
+  if (o.formularversion === 2) {
+    return {
+      ...leeresObjekt, formularversion: 2, gebaeudeart: o.gebaeudeart,
+      gebaeudeSonstiges: o.gebaeudeart === "Sonstiges" ? o.gebaeudeSonstiges : "",
+      gebaeude: o.gebaeude, umfang: o.umfang, bereich: o.bereich, seiten,
+      abschnitt: teilbereich ? o.abschnitt : "", raum: innen ? o.raum : "",
+      arbeiten: o.arbeiten, sonstiges: o.arbeiten.includes("Sonstiges") ? o.sonstiges : "", merkmale: o.merkmale,
+      vorOrtSonstiges: o.merkmale.includes("Sonstiges") ? o.vorOrtSonstiges?.trim() : undefined,
+    };
+  }
   const laengen: Objekt["laengen"] = {};
-  for (const s of aussen && o.rundherum ? SEITEN : seiten) laengen[s] = o.laengen[s];
+  for (const s of seiten) laengen[s] = o.laengen[s];
   return {
     ...o, sonstiges: o.arbeiten.includes("Sonstiges") ? o.sonstiges : "",
-    seiten, laengen, rundherum: aussen && o.rundherum, teilabschnitt: aussen && o.teilabschnitt,
-    abschnitt: aussen && o.teilabschnitt ? o.abschnitt : "", arbeitshoehe: aussen ? o.arbeitshoehe : "",
+    mietartikel: [], mietSonstiges: undefined, gebaeudeSonstiges: o.gebaeudeart === "Sonstiges" ? o.gebaeudeSonstiges : "",
+    gebaeudeumfang: aussen && o.umfang === "komplett" ? o.gebaeudeumfang : "",
+    umfang: aussen ? o.umfang : "", seiten, laengen, rundherum: false, teilabschnitt: false,
+    abschnitt: teilbereich ? o.abschnitt : "", arbeitshoehe: aussen ? o.arbeitshoehe : "",
     bisDach: aussen && o.bisDach, giebel: aussen && o.giebel,
     rinne: aussen && (o.bisDach || dacharbeiten(o) || o.giebel) ? o.rinne : "",
     spitze: aussen && o.giebel ? o.spitze : "", etagen: aussen ? o.etagen : "",
@@ -74,12 +105,39 @@ export function objektAngaben(o: Objekt) {
   function add(label: string, value: string | undefined) {
     if (value?.trim()) items.push({ label, value: value.trim() });
   }
-  add("Gebäude", o.gebaeude);
-  add("Bereich", { innen: "Innen", aussen: "Außen", beides: "Innen und außen" }[o.bereich]);
+  if (o.anfrageart === "miete") {
+    add("Mietgegenstand", o.mietartikel?.join(" und "));
+    if (o.mietartikel?.includes("Sonstiges")) add("Gewünschtes Mietgut", o.mietSonstiges);
+    return items;
+  }
+  if (o.anfrageart) {
+    add("Gebäudeart", o.gebaeudeart === "Sonstiges" && o.gebaeudeSonstiges?.trim() ? "Sonstiges – " + o.gebaeudeSonstiges.trim() : o.gebaeudeart);
+  }
+  add(o.anfrageart ? "Bauzustand" : "Gebäude", o.gebaeude);
+  const bereich = { innen: "Innen", aussen: "Außen", beides: "Innen und außen" }[o.bereich];
+  const einruestung = o.umfang === "komplett" ? "Komplettes Gebäude" : o.umfang === "teilbereich" ? "Nur Teilbereich" : "";
+  if (o.formularversion === 2) {
+    add("Einrüstung", einruestung);
+    add("Bereich", bereich);
+    if (o.umfang === "teilbereich" && o.bereich !== "innen") {
+      add("Gebäudeseiten", o.seiten.join(", "));
+      add("Beschreibung des Teilbereichs", o.abschnitt);
+    }
+    if (o.bereich !== "aussen") add("Innenbereich", o.raum);
+    add("Vor Ort", o.merkmale.map(m => m === "Sonstiges" && o.vorOrtSonstiges?.trim()
+      ? "Sonstiges – " + o.vorOrtSonstiges.trim() : m).join(", "));
+    return items;
+  }
+  add("Bereich", bereich);
   if (o.bereich !== "innen") {
-    const seiten = o.rundherum ? SEITEN : o.seiten;
-    add("Gebäudeseiten", o.rundherum ? "Rundherum" : seiten.join(", "));
-    if (o.teilabschnitt) add("Teilabschnitt", o.abschnitt || "Ja");
+    const seiten = o.anfrageart ? (o.umfang === "teilbereich" ? o.seiten : []) : (o.rundherum ? SEITEN : o.seiten);
+    if (o.anfrageart) {
+      add("Einrüstung", einruestung);
+      if (o.umfang === "komplett") add("Gebäudeumfang (m)", o.gebaeudeumfang);
+      if (o.umfang === "teilbereich") add("Beschreibung des Teilbereichs", o.abschnitt);
+    }
+    add("Gebäudeseiten", !o.anfrageart && o.rundherum ? "Rundherum" : seiten.join(", "));
+    if (!o.anfrageart && o.teilabschnitt) add("Teilabschnitt", o.abschnitt || "Ja");
     for (const seite of seiten) add("Länge · " + seite + " (m)", o.laengen[seite]);
     add("Arbeitshöhe an der Fassade (m)", o.arbeitshoehe);
     if (o.bisDach || dacharbeiten(o)) add("Arbeiten bis zum Dach", "Ja");
