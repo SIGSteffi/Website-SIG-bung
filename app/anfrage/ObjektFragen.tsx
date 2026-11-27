@@ -68,8 +68,8 @@ export function GebaeudeFragen({ objekt: o, update }: Props) {
     </Gruppe>
       <Gruppe titel="Soll das komplette Gebäude oder nur ein Teilbereich eingerüstet werden?">
         <div className="flex flex-wrap gap-2">
-          <Auswahl text="Komplettes Gebäude" aktiv={o.umfang === "komplett"} waehlen={() => update("umfang", "komplett")} />
-          <Auswahl text="Nur Teilbereich" aktiv={o.umfang === "teilbereich"} waehlen={() => update("umfang", "teilbereich")} />
+          <Auswahl text="Komplettes Gebäude" aktiv={o.umfang === "komplett"} waehlen={() => update("umfang", o.umfang === "komplett" ? "" : "komplett")} />
+          <Auswahl text="Nur Teilbereich" aktiv={o.umfang === "teilbereich"} waehlen={() => update("umfang", o.umfang === "teilbereich" ? "" : "teilbereich")} />
         </div>
       </Gruppe>
       {o.bereich !== "innen" && o.umfang === "teilbereich" && <Gruppe titel="Welche Gebäudeseiten sind betroffen?" hinweis="Mehrfachauswahl möglich. Links und rechts von der Straße aus gesehen.">
