@@ -88,8 +88,9 @@ function sig_anfrage_senden(WP_REST_Request $request) {
         }, $files);
         // Preserve existing submission identities across the mail-format change.
         $id = hash_hmac('sha256', wp_json_encode([$data['vorgang'], sig_anfrage_klartext($rows), $identity]), wp_salt('auth'));
-        sig_anfrage_zustellen($id, $rows, $files);
-        return new WP_REST_Response(['success' => true, 'referenz' => substr($id, 0, 12)], 200);
+        $kopie = ($data['email_kopie'] ?? false) === true;
+        $kopie_bestaetigt = sig_anfrage_zustellen($id, $rows, $files, $kopie);
+        return new WP_REST_Response(['success' => true, 'referenz' => substr($id, 0, 12), 'kopie_bestaetigt' => $kopie_bestaetigt], 200);
     } catch (InvalidArgumentException $error) {
         return new WP_REST_Response(['error' => $error->getMessage()], 400);
     } catch (Throwable $error) {

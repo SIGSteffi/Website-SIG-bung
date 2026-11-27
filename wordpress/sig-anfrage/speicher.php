@@ -19,7 +19,7 @@ function sig_anfrage_install() {
 
 // Supply the validated upload with its real extension so WordPress / PHPMailer
 // detect its MIME type. PHP's original temporary name has no usable extension.
-function sig_anfrage_mail($id, array $rows, array $files) {
+function sig_anfrage_mail($id, array $rows, array $files, $kopie = false) {
     $dir = '';
     $paths = [];
     $cleanup = static function () use (&$dir, &$paths) {
@@ -37,7 +37,7 @@ function sig_anfrage_mail($id, array $rows, array $files) {
     $ref = substr($id, 0, 12);
     $host = wp_parse_url(home_url('/'), PHP_URL_HOST);
     $staging = wp_get_environment_type() === 'staging' || preg_match('/^staging\d*\./i', (string) $host);
-    $subject = ($staging ? '[Staging] ' : '') . 'SIG Website-Anfrage ' . $ref;
+    $subject = ($staging ? '[Staging] ' : '') . ($kopie ? 'Ihre Kopie der SIG-Anfrage ' : 'SIG Website-Anfrage ') . $ref;
     $prepared = false;
     $inspect = static function ($mailer) use ($subject, $rows, $files, &$paths, &$prepared) {
         if ($mailer->Subject !== $subject) {
@@ -71,18 +71,21 @@ function sig_anfrage_mail($id, array $rows, array $files) {
             register_shutdown_function($cleanup);
             foreach ($files as $index => $file) {
                 $path = $dir . '/' . $index . '.' . $file['extension'];
-                if (!move_uploaded_file($file['path'], $path)) {
+                // PHP retains the original upload until request shutdown for the optional second message.
+                if (!is_uploaded_file($file['path']) || !copy($file['path'], $path)) {
                     throw new RuntimeException('Anlage konnte nicht für die Mail vorbereitet werden.');
                 }
                 $paths[$file['mailname']] = $path;
             }
         }
         $html = sig_anfrage_html($rows, $ref, $files);
-        $headers = ['Content-Type: text/html; charset=UTF-8', 'Reply-To: ' . $rows['E-Mail']];
+        $buero = 'info@siggeruestbau.de';
+        $empfaenger = $kopie ? $rows['E-Mail'] : $buero;
+        $headers = ['Content-Type: text/html; charset=UTF-8', 'Reply-To: ' . ($kopie ? $buero : $rows['E-Mail'])];
         // WordPress skips attachments if addAttachment fails. Detect that before
         // transport rather than acknowledging a message missing customer documents.
         add_action('phpmailer_init', $inspect, PHP_INT_MAX);
-        if (!wp_mail('info@siggeruestbau.de', $subject, $html, $headers, $paths) || !$prepared) {
+        if (!wp_mail($empfaenger, $subject, $html, $headers, $paths) || !$prepared) {
             throw new RuntimeException('Mailtransport hat die vollständige Anfrage nicht bestätigt.');
         }
     } finally {
@@ -91,7 +94,35 @@ function sig_anfrage_mail($id, array $rows, array $files) {
     }
 }
 
-function sig_anfrage_zustellen($id, array $rows, array $files) {
+// Stored delivery states. Existing 0/1 records are office-only requests.
+const SIG_MAIL_OFFEN = 0;
+const SIG_MAIL_BESTAETIGT = 1;
+const SIG_BEIDE_OFFEN = 2;
+const SIG_KOPIE_OFFEN = 3;
+const SIG_BEIDE_BESTAETIGT = 4;
+
+// Limit outbound copies from the public form independently of delivery to the office.
+function sig_anfrage_kopie_erlaubt($email) {
+    $buckets = ['adresse:' . strtolower($email) => 10];
+    if (!empty($_SERVER['REMOTE_ADDR'])) {
+        $buckets['ip:' . $_SERVER['REMOTE_ADDR']] = 30;
+    }
+    $counts = [];
+    foreach ($buckets as $sender => $limit) {
+        $key = 'sig_kopie_' . hash_hmac('sha256', $sender . '|' . floor(time() / HOUR_IN_SECONDS), wp_salt('auth'));
+        $count = (int) get_transient($key);
+        if ($count >= $limit) {
+            return false;
+        }
+        $counts[$key] = $count + 1;
+    }
+    foreach ($counts as $key => $count) {
+        set_transient($key, $count, HOUR_IN_SECONDS);
+    }
+    return true;
+}
+
+function sig_anfrage_zustellen($id, array $rows, array $files, $kopie = false) {
     global $wpdb;
     $table = $wpdb->prefix . 'sig_anfragen';
     // Serialize retries from multiple tabs and release automatically on disconnect.
@@ -104,21 +135,38 @@ function sig_anfrage_zustellen($id, array $rows, array $files) {
         if ($wpdb->last_error !== '') {
             throw new RuntimeException('Anfrage konnte nicht geladen werden.');
         }
-        if ((string) $sent === '1') {
-            return;
-        }
         if ($sent === null) {
+            $sent = $kopie ? SIG_BEIDE_OFFEN : SIG_MAIL_OFFEN;
             $reserved = $wpdb->insert($table, [
-                'referenz' => $id, 'anlagen' => '[]', 'erstellt' => current_time('mysql', true),
+                'referenz' => $id, 'anlagen' => '[]', 'versandt' => $sent, 'erstellt' => current_time('mysql', true),
             ]);
             if ($reserved !== 1) {
                 throw new RuntimeException('Anfragereferenz konnte nicht reserviert werden.');
             }
         }
-        sig_anfrage_mail($id, $rows, $files);
-        if ($wpdb->update($table, ['versandt' => 1], ['referenz' => $id]) !== 1) {
-            throw new RuntimeException('Versandbestätigung konnte nicht gespeichert werden.');
+        $sent = (int) $sent;
+        if ($sent === SIG_MAIL_OFFEN || $sent === SIG_BEIDE_OFFEN) {
+            sig_anfrage_mail($id, $rows, $files);
+            $sent = $sent === SIG_BEIDE_OFFEN ? SIG_KOPIE_OFFEN : SIG_MAIL_BESTAETIGT;
+            if ($wpdb->update($table, ['versandt' => $sent], ['referenz' => $id]) !== 1) {
+                throw new RuntimeException('Versandbestätigung konnte nicht gespeichert werden.');
+            }
         }
+        if ($sent === SIG_KOPIE_OFFEN && $kopie) {
+            try {
+                if (!sig_anfrage_kopie_erlaubt($rows['E-Mail'])) {
+                    return false;
+                }
+                sig_anfrage_mail($id, $rows, $files, true);
+                if ($wpdb->update($table, ['versandt' => SIG_BEIDE_BESTAETIGT], ['referenz' => $id]) !== 1) {
+                    return false;
+                }
+                return true;
+            } catch (Throwable $error) {
+                return false;
+            }
+        }
+        return $sent === SIG_BEIDE_BESTAETIGT;
     } finally {
         $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
     }

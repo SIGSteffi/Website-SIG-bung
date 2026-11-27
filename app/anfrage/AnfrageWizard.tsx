@@ -19,7 +19,6 @@ import {
   AlertCircle,
   Loader2,
   Building,
-  Factory,
   Landmark,
   Home,
 } from "lucide-react";
@@ -28,10 +27,7 @@ import { cn } from "@/lib/utils";
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
 const schema = z.object({
-  kundentyp: z.enum(["privat", "gewerbe", "industrie", "oeffentlich"], { error: "Bitte wählen Sie einen Kundentyp." }).refine(
-    (v) => !!v,
-    { message: "Bitte wählen Sie einen Kundentyp" }
-  ),
+  kundentyp: z.enum(["privat", "gewerbe_industrie", "oeffentlich"], { error: "Bitte wählen Sie einen Kundentyp." }),
   baustellen_adresse: z.string().trim().max(1000).min(5, "Bitte geben Sie die Baustellenadresse ein"),
   starttermin: z.string().optional(),
   standzeit: z.string().optional(),
@@ -53,11 +49,10 @@ type FormData = z.infer<typeof schema>;
 // ─── Step config ──────────────────────────────────────────────────────────────
 
 const KUNDEN = [
-  { value: "privat", icon: Home, title: "Privatkunde", desc: "Haus, Wohnung, privates Objekt" },
-  { value: "gewerbe", icon: Building, title: "Gewerbe / Handwerk", desc: "Betrieb, Handwerker, Unternehmen" },
-  { value: "industrie", icon: Factory, title: "Industrie", desc: "Fabrik, Werk, Produktionsanlage" },
-  { value: "oeffentlich", icon: Landmark, title: "Öffentlicher Auftraggeber", desc: "Stadt, Gemeinde, Behörde" },
-];
+  { value: "privat", icon: Home, title: "Privatkunde" },
+  { value: "gewerbe_industrie", icon: Building, title: "Gewerbe / Handwerk / Industrie" },
+  { value: "oeffentlich", icon: Landmark, title: "Öffentlicher Auftraggeber" },
+] as const;
 
 const STANDZEITEN: Record<string, string> = {
   "<1w": "Weniger als 1 Woche",
@@ -78,13 +73,11 @@ function OptionCard({
   onClick,
   icon: Icon,
   title,
-  desc,
 }: {
   selected: boolean;
   onClick: () => void;
   icon: React.ElementType;
   title: string;
-  desc?: string;
 }) {
   return (
     <button
@@ -92,31 +85,14 @@ function OptionCard({
       onClick={onClick}
       aria-pressed={selected}
       className={cn(
-        "relative w-full cursor-pointer text-left rounded-2xl border-2 border-solid p-5 transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sig-navy",
+        "flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl border-2 border-solid px-3 py-2 text-left text-sm font-semibold leading-snug transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sig-navy",
         selected
-          ? "border-sig-blue-dark bg-sig-blue-100"
-          : "border-slate-500 bg-white hover:border-sig-blue-dark hover:bg-sig-blue-50"
+          ? "border-sig-blue-dark bg-sig-blue-100 text-sig-blue-dark"
+          : "border-slate-500 bg-white text-slate-800 hover:border-sig-blue-dark hover:bg-sig-blue-50"
       )}
     >
-      {selected && (
-        <div className="absolute top-3 right-3 w-6 h-6 rounded-full bg-sig-blue-dark flex items-center justify-center">
-          <CheckCircle className="w-4 h-4 text-white" />
-        </div>
-      )}
-      <div
-        className={cn(
-          "w-10 h-10 rounded-xl flex items-center justify-center mb-3 transition-colors",
-          selected ? "bg-sig-blue" : "bg-slate-100"
-        )}
-      >
-        <Icon
-          className={cn("w-5 h-5", selected ? "text-white" : "text-slate-500")}
-        />
-      </div>
-      <p className={cn("font-semibold", selected ? "text-sig-blue-dark" : "text-slate-800")}>
-        {title}
-      </p>
-      {desc && <p className="text-xs text-slate-500 mt-1 leading-relaxed">{desc}</p>}
+      {selected ? <CheckCircle aria-hidden="true" className="size-5 shrink-0" /> : <Icon aria-hidden="true" className="size-5 shrink-0" />}
+      <span>{title}</span>
     </button>
   );
 }
@@ -176,6 +152,8 @@ export default function AnfrageWizard({ vorschau = false, wordpress }: { vorscha
   const schritte = miete ? MIET_SCHRITTE : GERUEST_SCHRITTE;
   const schritt = schritte[step];
   const [submitted, setSubmitted] = useState(false);
+  const [emailKopie, setEmailKopie] = useState(false);
+  const [kopieBestaetigt, setKopieBestaetigt] = useState(false);
   const [referenz, setReferenz] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -239,7 +217,7 @@ export default function AnfrageWizard({ vorschau = false, wordpress }: { vorscha
       const anfrage = { ...data, firma: data.kundentyp === "privat" ? undefined : data.firma, zusatzleistungen: miete ? [] : data.zusatzleistungen, objekt: sichtbareAngaben(objekt), vorgang: vorgang.current };
       if (wordpress) {
         const body = new window.FormData();
-        body.set("anfrage", JSON.stringify({ ...anfrage, anzahlAnlagen: dateien.length }));
+        body.set("anfrage", JSON.stringify({ ...anfrage, email_kopie: emailKopie, anzahlAnlagen: dateien.length }));
         for (const datei of dateien) body.append("anlagen[]", datei);
         const res = await fetch(wordpress.endpoint, { method: "POST", body, credentials: "same-origin" });
         const result = await res.json().catch(() => null);
@@ -248,6 +226,7 @@ export default function AnfrageWizard({ vorschau = false, wordpress }: { vorscha
           return;
         }
         setReferenz(result.referenz ?? "");
+        setKopieBestaetigt(result.kopie_bestaetigt === true);
         setSubmitted(true);
         return;
       }
@@ -306,7 +285,19 @@ export default function AnfrageWizard({ vorschau = false, wordpress }: { vorscha
         <p className="text-slate-600 max-w-md mx-auto mb-8">
           {vorschau ? "Sie haben den gesamten Ablauf getestet. Ihre Angaben wurden nur in dieser Vorschau angezeigt." : "Vielen Dank für Ihre Anfrage. Wir melden uns bei Ihnen."}
           {referenz && <span className="block mt-2">Ihre Anfragenummer: {referenz}</span>}
+          {wordpress && emailKopie && <span className="mt-3 block break-words">
+            {kopieBestaetigt
+              ? `Die Kopie Ihrer Anfrage wurde an ${values.email} versendet.`
+              : `Der Versand Ihrer Kopie an ${values.email} konnte noch nicht bestätigt werden.`}
+          </span>}
         </p>
+        {wordpress && emailKopie && !kopieBestaetigt && <div className="mb-5">
+          <button type="button" disabled={isSubmitting} onClick={handleSubmit(onSubmit)}
+            className="rounded-xl border-2 border-sig-blue-dark px-4 py-2 font-semibold text-sig-blue-dark">
+            {isSubmitting ? "Kopie wird erneut angefordert …" : "Versand der Kopie erneut versuchen"}
+          </button>
+          {submitError && <p role="alert" className="mt-2 text-sm text-red-700">{submitError}</p>}
+        </div>}
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
           {vorschau ? <button type="button" className="rounded-xl bg-sig-blue px-6 py-3 font-semibold text-white" onClick={() => window.location.reload()}>Vorschau neu starten</button> : <><a
             href="tel:+493620352118"
@@ -474,22 +465,21 @@ export default function AnfrageWizard({ vorschau = false, wordpress }: { vorscha
       )}
 
       {schritt === "Kontakt" && (
-        <div>
+        <div className="@container">
           <h2 className="text-xl font-black text-slate-900 mb-2">Für wen fragen Sie an?</h2>
           {errors.kundentyp && (
             <p className="text-red-500 text-sm mb-4 flex items-center gap-2">
               <AlertCircle className="w-4 h-4" /> {errors.kundentyp.message}
             </p>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-2 @min-[36rem]:grid-cols-3">
             {KUNDEN.map((opt) => (
               <OptionCard
                 key={opt.value}
                 icon={opt.icon}
                 title={opt.title}
-                desc={opt.desc}
                 selected={values.kundentyp === opt.value}
-                onClick={() => setValue("kundentyp", opt.value as FormData["kundentyp"])}
+                onClick={() => setValue("kundentyp", opt.value)}
               />
             ))}
           </div>
@@ -725,6 +715,14 @@ export default function AnfrageWizard({ vorschau = false, wordpress }: { vorscha
             )}
           </div>
 
+          {(wordpress || vorschau) && <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl border-2 border-slate-400 bg-white p-4 text-sm">
+            <input type="checkbox" checked={emailKopie} onChange={event => setEmailKopie(event.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0 accent-sig-blue-dark" />
+            <span className="min-w-0">
+              <span className="block font-semibold text-slate-800">Kopie an meine E-Mail-Adresse senden</span>
+              <span className="mt-1 block break-words text-slate-600">Empfänger: {values.email}</span>
+            </span>
+          </label>}
           {submitError && (
             <div role="alert" className="mt-4 bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />

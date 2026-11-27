@@ -28,7 +28,8 @@ function sig_anfrage_liste(array $fields, $key, $maximum) {
 
 function sig_anfrage_zeilen(array $data) {
     $obj = $data['objekt'] ?? null;
-    $kunden = ['privat' => 'Privatkunde', 'gewerbe' => 'Gewerbe / Handwerk', 'industrie' => 'Industrie', 'oeffentlich' => 'Öffentlicher Auftraggeber'];
+    $kunden = ['privat' => 'Privatkunde', 'gewerbe_industrie' => 'Gewerbe / Handwerk / Industrie',
+        'gewerbe' => 'Gewerbe / Handwerk', 'industrie' => 'Industrie', 'oeffentlich' => 'Öffentlicher Auftraggeber'];
     $bereiche = ['innen' => 'Innen', 'aussen' => 'Außen', 'beides' => 'Innen und außen'];
     $umfang = ['komplett' => 'Komplettes Gebäude', 'teilbereich' => 'Nur Teilbereich'];
     $dauer = ['<1w' => 'Weniger als 1 Woche', '1-2w' => '1–2 Wochen', '2-4w' => '2–4 Wochen', '1-3m' => '1–3 Monate', '3-6m' => '3–6 Monate', '>6m' => 'Mehr als 6 Monate'];
