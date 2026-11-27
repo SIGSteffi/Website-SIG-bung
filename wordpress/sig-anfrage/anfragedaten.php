@@ -42,14 +42,31 @@ function sig_anfrage_zeilen(array $data) {
         throw new InvalidArgumentException('Bitte wählen Sie eine Anfrageart.');
     }
     $miete = $art === 'miete';
+    $telefon = sig_anfrage_feld($data, 'telefon', 100);
+    if ($telefon !== '') {
+        $telefon = sig_anfrage_feld($data, 'telefon', 100, 6);
+    }
+    $baustelle = sig_anfrage_feld($data, 'baustellen_adresse', 1000, 5);
+    $angebotsanschrift = '';
+    // Requests from older forms have no separate offer address.
+    if (array_key_exists('angebotsanschrift', $data)) {
+        $adresse = $data['angebotsanschrift'];
+        if (!is_array($adresse) || !is_bool($adresse['wie_baustelle'] ?? null)) {
+            throw new InvalidArgumentException('Bitte prüfen Sie die Anschrift für das Angebot.');
+        }
+        $angebotsanschrift = $adresse['wie_baustelle'] ? $baustelle :
+            sig_anfrage_feld($adresse, 'strasse', 300, 1) . ', ' .
+            sig_anfrage_feld($adresse, 'plz', 16, 1) . ' ' . sig_anfrage_feld($adresse, 'ort', 200, 1);
+    }
     $rows = [
         'Anfrage' => $miete ? 'Miete' : 'Gerüstbau mit Montage',
         'Kundentyp' => $kunden[$kunde],
         'Ansprechpartner' => sig_anfrage_feld($data, 'name', 300, 2),
         'Firma' => $kunde === 'privat' ? '' : sig_anfrage_feld($data, 'firma', 5000),
         'E-Mail' => $email,
-        'Telefon' => sig_anfrage_feld($data, 'telefon', 100, 6),
-        'Baustellenadresse' => sig_anfrage_feld($data, 'baustellen_adresse', 1000, 5),
+        'Telefon' => $telefon,
+        'Anschrift für das Angebot' => $angebotsanschrift,
+        'Baustellenadresse' => $baustelle,
         'Gewünschter Starttermin' => sig_anfrage_feld($data, 'starttermin', 80),
         ($miete ? 'Mietdauer' : 'Standzeit') => $dauer[sig_anfrage_feld($data, 'standzeit', 20)] ?? '',
     ];
@@ -105,7 +122,7 @@ function sig_anfrage_klartext(array $rows) {
 }
 
 function sig_anfrage_html(array $rows, $reference, array $files) {
-    $kontakt = array_intersect_key($rows, array_flip(['Ansprechpartner', 'Kundentyp', 'Firma', 'E-Mail', 'Telefon']));
+    $kontakt = array_intersect_key($rows, array_flip(['Ansprechpartner', 'Kundentyp', 'Firma', 'E-Mail', 'Telefon', 'Anschrift für das Angebot']));
     $projekt = array_intersect_key($rows, array_flip(['Baustellenadresse', 'Gewünschter Starttermin', 'Mietdauer', 'Standzeit']));
     $nachricht = array_intersect_key($rows, array_flip(['Weitere Besonderheiten', 'Nachricht']));
     $objekt = array_diff_key($rows, $kontakt, $projekt, $nachricht, ['Anfrage' => true]);

@@ -3,13 +3,14 @@ import { createHash, createHmac } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { arbeitsliste, MAX_ANLAGEN, MAX_DATEI, objektAngaben, objektSchema, SEITEN, sichtbareAngaben } from "@/lib/anfrage-objekt";
+import { angebotsanschriftSchema, formatAngebotsanschrift, telefonSchema } from "@/lib/anfrage-kontakt";
 
 const optional = z.string().max(5000).nullish();
 const basis = z.object({
   kundentyp: z.string().min(1).max(80), geruest_typ: z.string().min(1).max(80),
   baustellen_adresse: z.string().trim().min(5).max(1000), starttermin: optional, standzeit: optional,
   firma: optional, name: z.string().trim().min(2).max(300), email: z.email().max(320),
-  telefon: z.string().trim().min(6).max(100), nachricht: optional, besonderheiten: optional,
+  telefon: telefonSchema, angebotsanschrift: angebotsanschriftSchema.optional(), nachricht: optional, besonderheiten: optional,
   zusatzleistungen: z.array(z.string().max(160)).max(30).default([]),
 });
 const bisher = basis.extend({
@@ -87,13 +88,17 @@ export async function POST(req: NextRequest) {
     if (!multipart) {
       const legacy = bisher.safeParse(raw);
       if (!legacy.success) return fehler("Bitte prüfen Sie Ihre Anfrage und die Kontaktdaten.", 400);
-      const { error } = await db.from("anfragen").insert({ ...legacy.data, status: "neu" });
+      const { angebotsanschrift, ...row } = legacy.data;
+      if (angebotsanschrift) {
+        row.besonderheiten = ["Anschrift für das Angebot: " + formatAngebotsanschrift(angebotsanschrift, row.baustellen_adresse), row.besonderheiten].filter(Boolean).join("\n");
+      }
+      const { error } = await db.from("anfragen").insert({ ...row, status: "neu" });
       if (error) throw error;
       return NextResponse.json({ success: true });
     }
     const parsed = aktuell.safeParse(raw);
     if (!parsed.success) return fehler("Bitte prüfen Sie Ihre Anfrage und die Kontaktdaten.", 400);
-    const { objekt, vorgang, anlagenliste, dsgvo: einwilligung, ...kontakt } = parsed.data;
+    const { objekt, vorgang, anlagenliste, dsgvo: einwilligung, angebotsanschrift, ...kontakt } = parsed.data;
     if (objekt.formularversion === 2 && !objekt.anfrageart) return fehler("Bitte wählen Sie die Art der Anfrage.", 400);
     const o = objekt.anfrageart ? sichtbareAngaben(objekt) : objekt;
     if (objekt.formularversion === 2 && kontakt.kundentyp === "privat") delete kontakt.firma;
@@ -118,6 +123,9 @@ export async function POST(req: NextRequest) {
     }
     const anlagen = anlagenliste ?? uploads.map(upload => upload.info);
     const angaben = objektAngaben(o).map(i => i.label + ": " + i.value);
+    if (angebotsanschrift) {
+      angaben.push("Anschrift für das Angebot: " + formatAngebotsanschrift(angebotsanschrift, kontakt.baustellen_adresse));
+    }
     const aussen = o.bereich === "aussen" || o.bereich === "beides";
     const seiten = o.rundherum ? SEITEN : o.seiten;
     const laengen = seiten.filter(s => o.laengen[s]).map(s => s + ": " + o.laengen[s] + " m");

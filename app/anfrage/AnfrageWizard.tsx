@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnlagenFrage, ArbeitenFrage, GebaeudeFragen, MietFrage } from "./ObjektFragen";
 import { arbeitsliste, leeresObjekt, objektAngaben, sichtbareAngaben, type Objekt } from "@/lib/anfrage-objekt";
+import { angebotsanschriftSchema, formatAngebotsanschrift, telefonSchema } from "@/lib/anfrage-kontakt";
 import { useForm } from "react-hook-form";
 import { zodResolver as _zodResolver } from "@hookform/resolvers/zod";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -39,7 +40,8 @@ const schema = z.object({
   firma: z.string().optional(),
   name: z.string().trim().max(300).min(2, "Bitte geben Sie Ihren Namen ein"),
   email: z.string().trim().max(320).email("Bitte geben Sie eine gültige E-Mail-Adresse ein"),
-  telefon: z.string().trim().max(100).min(6, "Bitte geben Sie Ihre Telefonnummer ein"),
+  telefon: telefonSchema,
+  angebotsanschrift: angebotsanschriftSchema,
   nachricht: z.string().optional(),
   dsgvo: z.literal(true, { error: "Bitte stimmen Sie der Datenschutzerklärung zu." }).refine((v) => v === true, {
     message: "Bitte stimmen Sie der Datenschutzerklärung zu",
@@ -182,6 +184,7 @@ export default function AnfrageWizard({ vorschau = false, wordpress }: { vorscha
     register,
     watch,
     setValue,
+    getFieldState,
     handleSubmit,
     trigger,
     formState: { errors },
@@ -189,6 +192,8 @@ export default function AnfrageWizard({ vorschau = false, wordpress }: { vorscha
     resolver: zodResolver(schema),
     defaultValues: {
       zusatzleistungen: [],
+      telefon: "",
+      angebotsanschrift: { wie_baustelle: false, strasse: "", plz: "", ort: "" },
     },
   });
 
@@ -210,7 +215,7 @@ export default function AnfrageWizard({ vorschau = false, wordpress }: { vorscha
       return false;
     }
     if (schritt === "Projektdaten") return trigger("baustellen_adresse");
-    if (schritt === "Kontakt") return trigger(["kundentyp", "name", "email", "telefon", "dsgvo"]);
+    if (schritt === "Kontakt") return trigger(["kundentyp", "name", "angebotsanschrift", "email", "telefon", "dsgvo"]);
     return true;
   };
 
@@ -553,7 +558,7 @@ export default function AnfrageWizard({ vorschau = false, wordpress }: { vorscha
               </div>
               <div>
                 <label htmlFor="telefon" className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Telefon *
+                  Telefon (optional)
                 </label>
                 <div className="relative">
                   <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -561,7 +566,7 @@ export default function AnfrageWizard({ vorschau = false, wordpress }: { vorscha
                     type="tel"
                     id="telefon" maxLength={100}
                 {...register("telefon")}
-                    placeholder="+49 …"
+                    autoComplete="tel"
                     className={cn(
                       "w-full rounded-xl border pl-10 pr-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sig-blue",
                       errors.telefon ? "border-red-400" : "border-slate-200"
@@ -573,6 +578,36 @@ export default function AnfrageWizard({ vorschau = false, wordpress }: { vorscha
                 )}
               </div>
             </div>
+
+            <fieldset className="space-y-3">
+              <legend className="font-semibold text-slate-900">Anschrift für das Angebot</legend>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" {...register("angebotsanschrift.wie_baustelle")} />
+                Baustellenadresse übernehmen
+              </label>
+              {values.angebotsanschrift?.wie_baustelle ? (
+                <p className="break-words text-sm text-slate-700">{values.baustellen_adresse}</p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {([
+                    ["strasse", "Straße und Hausnummer", "billing address-line1", 300],
+                    ["plz", "Postleitzahl", "billing postal-code", 16],
+                    ["ort", "Ort", "billing address-level2", 200],
+                  ] as const).map(([key, label, autocomplete, max]) => {
+                    const field = `angebotsanschrift.${key}` as const;
+                    const id = `angebotsanschrift-${key}`;
+                    const { error } = getFieldState(field);
+                    return <div key={key} className={key === "strasse" ? "sm:col-span-2" : undefined}>
+                      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700">{label} *</label>
+                      <input id={id} autoComplete={autocomplete} maxLength={max} {...register(field)}
+                        aria-required="true" aria-invalid={!!error} aria-describedby={error ? id + "-fehler" : undefined}
+                        className={cn("w-full rounded-xl border px-4 py-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-sig-blue", error ? "border-red-400" : "border-slate-200")} />
+                      {error && <p id={id + "-fehler"} className="mt-1 text-xs text-red-500">{error.message}</p>}
+                    </div>;
+                  })}
+                </div>
+              )}
+            </fieldset>
 
             <div>
               <label htmlFor="nachricht" className="block text-sm font-medium text-slate-700 mb-1.5">
@@ -635,7 +670,7 @@ export default function AnfrageWizard({ vorschau = false, wordpress }: { vorscha
               {
                 title: "Standort & Zeitraum",
                 items: [
-                  { label: "Adresse", value: values.baustellen_adresse },
+                  { label: "Baustellenadresse", value: values.baustellen_adresse },
                   { label: "Starttermin", value: values.starttermin || "–" },
                   { label: miete ? "Mietdauer" : "Standzeit", value: STANDZEITEN[values.standzeit ?? ""] || "–" },
                 ],
@@ -653,8 +688,9 @@ export default function AnfrageWizard({ vorschau = false, wordpress }: { vorscha
                 items: [
                   { label: "Name", value: values.name },
                   { label: "E-Mail", value: values.email },
-                  { label: "Telefon", value: values.telefon },
+                  ...(values.telefon?.trim() ? [{ label: "Telefon", value: values.telefon }] : []),
                   ...(values.kundentyp === "privat" ? [] : [{ label: "Firma", value: values.firma || "–" }]),
+                  { label: "Anschrift für das Angebot", value: formatAngebotsanschrift(values.angebotsanschrift, values.baustellen_adresse) },
                   { label: "Nachricht", value: values.nachricht || "–" },
                 ],
               },

@@ -53,15 +53,17 @@ export function MietFrage({ objekt, update, fehler }: Props & { fehler?: string 
 export function GebaeudeFragen({ objekt: o, update }: Props) {
   const seiten = o.seiten;
   return <div className="space-y-6">
+    <button type="button" onClick={() => update("anfrageart", "miete")}
+      className="inline-flex min-h-12 w-full cursor-pointer items-center justify-between gap-4 rounded-xl border-2 border-solid border-sig-blue-dark bg-sig-blue-dark px-5 py-3 text-left text-base font-bold text-white hover:border-sig-navy hover:bg-sig-navy focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sig-navy sm:w-auto">
+      <span>Gerüst incl. Hänger zum Selbstaufbau, Bauaufzug oder Bauzaun mieten</span>
+      <ChevronRight size={20} className="shrink-0" aria-hidden="true" />
+    </button>
     <h2 className="text-xl font-black text-slate-900">Was soll eingerüstet werden?</h2>
     <Gruppe titel="Gebäudeart">
       <div className="flex flex-wrap gap-2">{GEBAEUDEARTEN.map(g =>
         <Auswahl key={g} text={g} aktiv={g === o.gebaeudeart} waehlen={() => update("gebaeudeart", g === o.gebaeudeart ? "" : g)} />)}</div>
       {o.gebaeudeart === "Sonstiges" && <Feld titel="Was für ein Gebäude ist es?" wert={o.gebaeudeSonstiges} eingabe={v => update("gebaeudeSonstiges", v)} />}
     </Gruppe>
-    <button type="button" className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-xl border-2 border-solid border-slate-500 bg-white px-4 py-3 text-left text-sm font-semibold text-sig-blue-dark hover:border-sig-blue-dark hover:bg-sig-blue-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sig-navy" onClick={() => update("anfrageart", "miete")}>
-      Gerüst incl. Hänger zum Selbstaufbau, Bauaufzug oder Bauzaun mieten <ChevronRight size={18} className="shrink-0" aria-hidden="true" />
-    </button>
     <Gruppe titel="Ist das Gebäude bereits gebaut oder in Planung?">
       <div className="flex flex-wrap gap-2">{(["Bestehendes Gebäude", "Neubau / in Planung"] as const).map(g =>
         <Auswahl key={g} text={g} aktiv={g === o.gebaeude} waehlen={() => update("gebaeude", o.gebaeude === g ? "" : g)} />)}</div>
