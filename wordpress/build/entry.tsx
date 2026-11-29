@@ -11,5 +11,6 @@ for (const host of document.querySelectorAll<HTMLElement>("[data-sig-anfrage]"))
   const mount = document.createElement("div");
   mount.className = "sig-formular";
   shadow.append(stylesheet, mount);
-  createRoot(mount).render(<AnfrageWizard wordpress={{ endpoint, datenschutz: privacy, startseite: home }} />);
+  const startart = new URLSearchParams(window.location.search).get("weg") === "miete" ? "miete" : "geruest";
+  createRoot(mount).render(<AnfrageWizard startart={startart} wordpress={{ endpoint, datenschutz: privacy, startseite: home }} />);
 }

@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import nextWebpack from "next/dist/compiled/webpack/webpack.js";
@@ -8,13 +8,14 @@ import tailwind from "@tailwindcss/postcss";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
-const assets = resolve(here, "../sig-anfrage/assets");
+const preview = process.argv.includes("--vorschau");
+const assets = preview ? await mkdtemp(resolve(root, "vorschau/.build-")) : resolve(here, "../sig-anfrage/assets");
 await mkdir(assets, { recursive: true });
 
 const compiler = nextWebpack.webpack({
   mode: "production",
   context: root,
-  entry: resolve(here, "entry.tsx"),
+  entry: resolve(here, preview ? "vorschau.tsx" : "entry.tsx"),
   output: { path: assets, filename: "formular.js" },
   resolve: { extensions: [".tsx", ".ts", ".js", ".mjs"], alias: { "@": root } },
   module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: resolve(here, "typescript-loader.cjs") }] },
@@ -47,4 +48,12 @@ const css = (await readFile(globals, "utf8")).replace('@import "tailwindcss";',
     .sig-formular *, .sig-formular *::before, .sig-formular *::after { transition-duration: 0s; animation-duration: 0s; }
   }`;
 const result = await postcss([tailwind({ base: root, optimize: true })]).process(css, { from: globals });
-await writeFile(resolve(assets, "formular.css"), result.css);
+if (preview) {
+  const template = await readFile(resolve(here, "vorschau.html"), "utf8");
+  const html = template.replace("/* FORMULAR_CSS */", () => result.css)
+    .replace("/* FORMULAR_JS */", () => minified.code.replace(/<\/script/gi, "<\\/script"));
+  await writeFile(resolve(root, "vorschau/Geruestanfrage.html"), html);
+  await rm(assets, { recursive: true });
+} else {
+  await writeFile(resolve(assets, "formular.css"), result.css);
+}

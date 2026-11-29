@@ -137,8 +137,8 @@ function CheckboxCard({
 
 type WordPressFormular = { endpoint: string; datenschutz: string; startseite: string };
 
-export default function AnfrageWizard({ vorschau = false, wordpress }: { vorschau?: boolean; wordpress?: WordPressFormular }) {
-  const [objekt, setObjekt] = useState<Objekt>({ ...leeresObjekt, formularversion: 2 });
+export default function AnfrageWizard({ vorschau = false, wordpress, startart = "geruest" }: { vorschau?: boolean; wordpress?: WordPressFormular; startart?: "geruest" | "miete" }) {
+  const [objekt, setObjekt] = useState<Objekt>({ ...leeresObjekt, formularversion: 2, anfrageart: startart });
   const [dateien, setDateien] = useState<File[]>([]);
   const [sendestatus, setSendestatus] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
