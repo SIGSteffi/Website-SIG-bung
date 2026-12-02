@@ -476,7 +476,7 @@ DELETE FROM tracking_sessions WHERE user_agent LIKE 'fake-seed-%';
 
 **Auth-Schicht — `proxy.ts`:** Wichtiger Next.js-16-Fund unterwegs: Die Datei heißt nicht mehr `middleware.ts`, sondern `proxy.ts` (Funktion `proxy()` statt `middleware()`). Die Docs unter `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/proxy.md` waren eindeutig. Implementierung: HTTP Basic Auth, Expected User/Pass aus `DASHBOARD_USER`/`DASHBOARD_PASS` in `.env.local`, Matcher auf `/intern/:path*` und `/api/intern/:path*`. Bei Miss 401 mit `WWW-Authenticate: Basic realm="SIG Intern"` — Browser zeigt Standard-Dialog.
 
-Zugangsdaten (vorläufig, bitte später ändern): `steffi` / `sig-dashboard-2026`.
+Zugangsdaten (vorläufig, bitte später ändern): `steffi` / `[Dashboard-Passwort entfernt]`.
 
 **Dashboard — `app/intern/page.tsx`:** Server Component, lädt alle Sessions + Events der letzten 30 Tage mit service_role-Key. Bei `tracking_events`-Query musste ich **manuell paginieren** (500er Batches in `range(from, to)`), weil Supabase-JS Default-Page-Size 1000 ist und wir schon mit den 2072 Fake-Events drüber liegen — bei echtem Traffic später erst recht. Ohne Pagination wären Pageviews und Funnel deutlich zu niedrig angezeigt worden.
 
@@ -509,14 +509,68 @@ Checkliste am Ende der Seite um einen neuen Punkt ergänzt („Tracking: Aufbewa
 
 ### Verifikation
 
-- `curl -u steffi:sig-dashboard-2026 http://localhost:3000/intern` → 200, ~138 kB HTML, KPIs korrekt (Sessions30: 390, Pageviews30: 727, Form-Submit-Rate: 73%)
+- `curl -u steffi:[Dashboard-Passwort entfernt] http://localhost:3000/intern` → 200, ~138 kB HTML, KPIs korrekt (Sessions30: 390, Pageviews30: 727, Form-Submit-Rate: 73%)
 - `curl http://localhost:3000/intern` ohne Auth → 401 mit `WWW-Authenticate`
 - `curl http://localhost:3000/datenschutz` → 200, neuer Abschnitt 7 vollständig sichtbar
 
 ### Offen / Nice-to-have
 
-- Dashboard-Passwort sollte Steffi auf einen persönlichen Wert ändern (aktuell platzhalterhaftes `sig-dashboard-2026`)
+- Dashboard-Passwort sollte Steffi auf einen persönlichen Wert ändern (aktuell platzhalterhaftes `[Dashboard-Passwort entfernt]`)
 - Auto-Cleanup älterer Tracking-Daten (z.B. pg_cron Job: „DELETE WHERE created_at < now() - interval '12 months'")
 - Route Groups für sauberen Admin-Layout ohne Website-Header/Footer — pragmatisch verschoben
+
+---
+
+## [#log-014] — 2026-04-21, nachmittags
+
+**Erster Netlify-Deploy: Staging-Subdomain `sig-geruestbau-uebung.netlify.app` ist live.**
+
+Steffi wollte die Website zum Üben auf Netlify-Subdomain veröffentlichen. Produktive Umstellung von `siggeruestbau.de` bewusst nicht heute — DSGVO-Bewertung (US-Hoster + AVV) steht vor dem echten Livegang.
+
+### Phase 1: Lokaler Build-Test und Commit
+
+- `npm run build` lokal erfolgreich durchgelaufen (31 Seiten, Next.js 16.2.2, Proxy erkannt)
+- `.gitignore` um `.netlify` ergänzt, `netlify.toml` angelegt (`command = npm run build`, `publish = .next`, `NODE_VERSION = 20`)
+- Git-User lokal konfiguriert (`user.name`, `user.email` als `--local`, nicht global)
+- Alles committet (54 Dateien, 7510 Zeilen) auf Branch `master`
+
+### Phase 2: Deploy-Versuch via Netlify CLI (Weg A) — gescheitert
+
+Geplant war schnelles Direkt-Deploy ohne GitHub-Umweg:
+1. `npx netlify-cli login` über Browser-OAuth → ok (Steffi → `Steffi Maaßen`)
+2. `netlify sites:create --name sig-geruestbau-uebung --account-slug s-maassen` → Site angelegt, Project-ID `251f2e41-efb1-49db-8afc-e0b8c1f8e281`
+3. 5 Env-Vars per `netlify env:set` gesetzt (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DASHBOARD_USER`, `DASHBOARD_PASS`)
+4. `netlify deploy --build --prod` → **Fehler**: Der Netlify-Next.js-Adapter konnte den Proxy (HTTP Basic Auth) **auf Windows mit Leerzeichen im Pfad** nicht als Edge Function bundeln. Fehlermeldung zeigt einen kaputt zusammengesetzten Doppelpfad (`file:///Programmieren/SIG%20Website/sig-website/D:/Programmieren/SIG%20Website/sig-website/...`). Bekanntes Issue mit `@netlify/plugin-nextjs` + Windows-Space-Pfaden.
+
+### Phase 3: Umschwenk auf Weg B (GitHub) — funktioniert
+
+Auf Linux (Netlify-Build-Server) tritt das Pfad-Problem nicht auf.
+
+1. Steffi legte privates GitHub-Repo `SIGSteffi/Website-SIG-bung` an (Umlaut „Ü" in „Übung" wurde vom GitHub-URL-Slugger weggeschnitten — Name bleibt halt so, für Übungs-Zwecke OK)
+2. `git remote add origin ... && git branch -M main && git push -u origin main` — Browser-Auth via Windows Git Credential Manager, Push erfolgreich
+3. In Netlify-UI: „Continuous Deployment → Link to an existing repository → GitHub → Autorize → Repo auswählen → Branch `main`"
+4. Netlify erkannte Build-Settings aus `netlify.toml` automatisch und startete den ersten Build
+
+**Build-Ergebnis:** `state: ready` nach 44 Sekunden, keine Fehler. Deploy-URL: https://sig-geruestbau-uebung.netlify.app
+
+### Verifikation (Live)
+
+- `GET /` → 200, 143 kB HTML
+- `GET /kontakt` → 200
+- `GET /intern` ohne Auth → 401 (Basic-Auth-Prompt)
+- `GET /intern` mit Creds → 200 (Dashboard mit allen KPIs)
+- `POST /api/track` → 200, `{"success":true}` — Tracking-API funktioniert auch in Prod
+- Test-Session danach per `DELETE` entfernt
+
+### Konsequenzen
+
+- **Auto-Deploy aktiv:** Jeder Push nach `main` triggert einen neuen Build. Kein manuelles Deployen mehr nötig.
+- **Wissen für später:** Der CLI-Deploy-Weg auf Windows mit Space-Pfaden scheitert am Edge-Function-Bundling. Alternative für lokale Deploys wäre ein Projekt-Pfad ohne Leerzeichen.
+
+### Offen (über Übungs-Status hinaus)
+
+- DSGVO-Dokumentation Netlify (US-Hoster, AVV, EU-US Data Privacy Framework) — vor dem echten Livegang
+- Domain-Umstellung `siggeruestbau.de` → Netlify — erst nach finalem Content-Check und DSGVO-Freigabe
+- Funktions-Region von US-East (Ohio) auf EU wechseln (möglich in Netlify Pro; Gratis-Plan ist US)
 
 ---
