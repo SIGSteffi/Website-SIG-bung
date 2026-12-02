@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnlagenFrage, ArbeitenFrage, GebaeudeFragen, MietFrage } from "./ObjektFragen";
+import { useFormularStatistik } from "./formular-statistik";
 import { arbeitsliste, leeresObjekt, objektAngaben, sichtbareAngaben, type Objekt } from "@/lib/anfrage-objekt";
 import { angebotsanschriftSchema, formatAngebotsanschrift, telefonSchema } from "@/lib/anfrage-kontakt";
 import { useForm } from "react-hook-form";
@@ -63,8 +64,8 @@ const STANDZEITEN: Record<string, string> = {
   ">6m": "Mehr als 6 Monate"
 };
 
-const GERUEST_SCHRITTE = ["Gebäude", "Arbeiten", "Projektdaten", "Extras", "Kontakt", "Zusammenfassung"];
-const MIET_SCHRITTE = ["Miete", "Projektdaten", "Kontakt", "Zusammenfassung"];
+const GERUEST_SCHRITTE = ["Gebäude", "Arbeiten", "Projektdaten", "Extras", "Kontakt", "Zusammenfassung"] as const;
+const MIET_SCHRITTE = ["Miete", "Projektdaten", "Kontakt", "Zusammenfassung"] as const;
 
 // ─── Option cards ─────────────────────────────────────────────────────────────
 
@@ -144,14 +145,17 @@ export default function AnfrageWizard({ vorschau = false, wordpress, startart = 
   const formRef = useRef<HTMLFormElement>(null);
   const letzterSchritt = useRef("Gebäude");
   const vorgang = useRef("");
-  const update = <K extends keyof Objekt>(feld: K, wert: Objekt[K]) =>
-    setObjekt(alt => ({ ...alt, [feld]: wert }));
   const [step, setStep] = useState(0);
   const [mietFehler, setMietFehler] = useState("");
   const miete = objekt.anfrageart === "miete";
   const schritte = miete ? MIET_SCHRITTE : GERUEST_SCHRITTE;
   const schritt = schritte[step];
   const [submitted, setSubmitted] = useState(false);
+  const statistik = useFormularStatistik(!!wordpress, miete, schritt, submitted);
+  const update = <K extends keyof Objekt>(feld: K, wert: Objekt[K]) => {
+    if (feld === "anfrageart") statistik.wechsel(wert === "miete" ? "miete" : "montage");
+    setObjekt(alt => ({ ...alt, [feld]: wert }));
+  };
   const [emailKopie, setEmailKopie] = useState(false);
   const [kopieBestaetigt, setKopieBestaetigt] = useState(false);
   const [referenz, setReferenz] = useState("");
@@ -200,6 +204,7 @@ export default function AnfrageWizard({ vorschau = false, wordpress, startart = 
   const next = async () => {
     const ok = await validateStep();
     if (ok) setStep((s) => Math.min(s + 1, schritte.length - 1));
+    else statistik.fehler("pflicht");
   };
 
   const back = () => setStep((s) => Math.max(s - 1, 0));
@@ -212,6 +217,7 @@ export default function AnfrageWizard({ vorschau = false, wordpress, startart = 
     }
     setIsSubmitting(true);
     setSubmitError(null);
+    if (!submitted) statistik.absenden();
     try {
       if (!vorgang.current) vorgang.current = crypto.randomUUID();
       const anfrage = { ...data, firma: data.kundentyp === "privat" ? undefined : data.firma, zusatzleistungen: miete ? [] : data.zusatzleistungen, objekt: sichtbareAngaben(objekt), vorgang: vorgang.current };
@@ -222,9 +228,12 @@ export default function AnfrageWizard({ vorschau = false, wordpress, startart = 
         const res = await fetch(wordpress.endpoint, { method: "POST", body, credentials: "same-origin" });
         const result = await res.json().catch(() => null);
         if (!res.ok || result?.success !== true) {
+          statistik.fehler(submitted ? "kopie" : "versand");
           setSubmitError(result?.error ?? (res.status === 413 ? "Die Dateien sind zusammen zu groß. Bitte verkleinern Sie die Anhänge und versuchen Sie es erneut." : "Der Versand wurde nicht bestätigt. Bitte versuchen Sie es erneut."));
           return;
         }
+        if (!submitted) statistik.bestaetigt();
+        if (emailKopie && result.kopie_bestaetigt !== true) statistik.fehler("kopie");
         setReferenz(result.referenz ?? "");
         setKopieBestaetigt(result.kopie_bestaetigt === true);
         setSubmitted(true);
@@ -262,6 +271,7 @@ export default function AnfrageWizard({ vorschau = false, wordpress, startart = 
       }
       setSubmitted(true);
     } catch {
+      statistik.fehler(submitted ? "kopie" : "versand");
       setSubmitError(
         "Beim Senden ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut oder rufen Sie uns an."
       );
@@ -320,11 +330,14 @@ export default function AnfrageWizard({ vorschau = false, wordpress, startart = 
   // ── Fortschrittsanzeige ───────────────────────────────────────────────────
 
   const progress = ((step + 1) / schritte.length) * 100;
-  const anlagenAuswahl = <AnlagenFrage dateien={dateien} dateienWaehlen={setDateien}
+  const anlagenAuswahl = <AnlagenFrage dateien={dateien} dateienWaehlen={setDateien} meldeFehler={statistik.fehler}
     maxDatei={wordpress ? 10 * 1024 * 1024 : undefined} maxGesamt={wordpress ? 25 * 1024 * 1024 : undefined} />;
 
   return (
-    <form ref={formRef} className="scroll-mt-24" onSubmit={handleSubmit(onSubmit)} noValidate>
+    <form ref={formRef} className="scroll-mt-24" onClickCapture={event => {
+      if (event.target instanceof Element && event.target.closest("button, input, select, textarea")) statistik.start();
+    }} onChangeCapture={statistik.start}
+      onSubmit={handleSubmit(onSubmit, () => statistik.fehler("pflicht"))} noValidate>
       {/* Progress */}
       <div className="mb-8">
         <div className="flex items-center justify-between mb-2">

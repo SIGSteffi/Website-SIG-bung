@@ -1,0 +1,97 @@
+<style>
+  body:has(#sig-vermietung) #Subheader { display: none; }
+  #sig-vermietung {
+    --sig-navy: #073966;
+    --sig-ink: #102e48;
+    --sig-muted: #425d72;
+    --sig-line: #cbd9e4;
+    --sig-pale: #eaf2f8;
+    color: var(--sig-ink);
+    background: white;
+    font: 1rem/1.58 "Source Sans 3", "Segoe UI", Arial, sans-serif;
+  }
+  #sig-vermietung *, #sig-vermietung *::before, #sig-vermietung *::after { box-sizing: border-box; }
+  #sig-vermietung h1, #sig-vermietung h2, #sig-vermietung h3, #sig-vermietung figure, #sig-vermietung p { margin: 0; }
+  #sig-vermietung h1, #sig-vermietung h2, #sig-vermietung h3 { font-family: inherit; color: var(--sig-ink); line-height: 1.15; text-wrap: balance; }
+  #sig-vermietung h1 { font-size: clamp(2.4rem, 4.5vw, 4rem); letter-spacing: -.045em; font-weight: 700; }
+  #sig-vermietung h2 { font-size: clamp(1.65rem, 2.7vw, 2.15rem); letter-spacing: -.025em; font-weight: 700; }
+  #sig-vermietung h3 { font-size: clamp(1.3rem, 2.2vw, 1.55rem); font-weight: 650; }
+  #sig-vermietung a { color: var(--sig-navy); text-decoration: underline; text-underline-offset: .22em; }
+  #sig-vermietung :focus-visible { outline: 3px solid #bc570b; outline-offset: 3px; }
+  #sig-vermietung .sig-v-wrap { width: min(calc(100% - 2.5rem), 70rem); margin-inline: auto; }
+  #sig-vermietung .sig-v-crumb { margin: 1rem 0; color: var(--sig-muted); font-size: .875rem; }
+  #sig-vermietung .sig-v-crumb span { margin-inline: .5em; }
+  #sig-vermietung .sig-v-hero { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 3px solid var(--sig-navy); background: var(--sig-pale); }
+  #sig-vermietung .sig-v-intro { align-self: center; padding: clamp(1.3rem, 4vw, 3.5rem); }
+  #sig-vermietung .sig-v-intro p { max-width: 39ch; margin-top: 1rem; color: var(--sig-muted); font-size: 1.08rem; }
+  #sig-vermietung .sig-v-actions { display: flex; align-items: center; flex-wrap: wrap; margin-top: 1.35rem; gap: .4rem 1.2rem; }
+  #sig-vermietung .sig-v-actions a, #sig-vermietung address a { display: inline-flex; min-height: 44px; align-items: center; }
+  #sig-vermietung .sig-v-cta { padding: .65rem 1.1rem; border-radius: 4px; background: var(--sig-navy); color: white; font-weight: 650; text-decoration: none; }
+  #sig-vermietung .sig-v-cta:hover { background: #0d4c7f; text-decoration: underline; }
+  #sig-vermietung figure { position: relative; min-height: 15rem; overflow: hidden; }
+  #sig-vermietung figure img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 62%; }
+  #sig-vermietung #mietangebot { padding-block: clamp(2rem, 4vw, 3.4rem); scroll-margin-top: 6rem; }
+  #sig-vermietung .sig-v-items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.1rem, 2.5vw, 2.25rem); margin-block: 1.6rem; }
+  #sig-vermietung article { border-top: 3px solid #567d9d; padding-top: 1rem; }
+  #sig-vermietung article p { margin-top: .6rem; }
+  #sig-vermietung #mietangebot > p, #sig-vermietung .sig-v-contact p { color: var(--sig-muted); }
+  #sig-vermietung .sig-v-contact { background: var(--sig-pale); border-block: 1px solid var(--sig-line); padding-block: 2rem; }
+  #sig-vermietung .sig-v-contact-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1rem 2rem; }
+  #sig-vermietung .sig-v-contact p { margin-top: .45rem; }
+  #sig-vermietung address { font-style: normal; color: var(--sig-muted); }
+  @media (max-width: 45rem) {
+    #sig-vermietung .sig-v-wrap { width: min(calc(100% - 2rem), 70rem); }
+    #sig-vermietung .sig-v-hero, #sig-vermietung .sig-v-items { grid-template-columns: minmax(0, 1fr); }
+    #sig-vermietung figure { min-height: 0; aspect-ratio: 2 / 1; }
+    #sig-vermietung .sig-v-items { gap: 1.35rem; }
+  }
+</style>
+<div id="sig-vermietung">
+  <div class="sig-v-wrap">
+    <p class="sig-v-crumb"><a href="/">Startseite</a><span aria-hidden="true">/</span>Vermietung</p>
+    <section class="sig-v-hero" aria-labelledby="sig-v-titel">
+      <div class="sig-v-intro">
+        <h1 id="sig-v-titel">Mieten für Ihre Baustelle</h1>
+        <p>Bei SIG Gerüstbau in Niederzimmern können Sie ein Gerüst mit Anhänger zum Selbstaufbau, einen Bauaufzug oder Bauzaun mieten. Mehrere Mietgegenstände lassen sich gemeinsam anfragen.</p>
+        <div class="sig-v-actions">
+          <a class="sig-v-cta" href="/geruestanfrage/?weg=miete">Mietanfrage starten</a>
+        </div>
+      </div>
+      <figure><img src="/wp-content/uploads/2022/09/Ger%C3%BCst-mit-H%C3%A4nger-zur-Miete-1024x768.jpg"
+        srcset="/wp-content/uploads/2022/09/Ger%C3%BCst-mit-H%C3%A4nger-zur-Miete-768x576.jpg 768w, /wp-content/uploads/2022/09/Ger%C3%BCst-mit-H%C3%A4nger-zur-Miete-1024x768.jpg 1024w"
+        sizes="(max-width: 45rem) calc(100vw - 2rem), (max-width: 72.5rem) 50vw, 35rem"
+        width="1024" height="768" alt="SIG-Anhänger mit verzurrten Gerüstrahmen und Belägen" fetchpriority="high"></figure>
+    </section>
+    <section id="mietangebot" aria-labelledby="sig-v-angebot-titel">
+      <h2 id="sig-v-angebot-titel">Unser Mietangebot</h2>
+      <div class="sig-v-items">
+        <article>
+          <h3>Gerüst mit Anhänger</h3>
+          <p>Sie holen das Gerüst auf dem Anhänger in Niederzimmern ab und bauen es selbst auf und ab. Auf Wunsch liefern wir es an und holen es wieder ab, bis 80&nbsp;km einfache Strecke.</p>
+        </article>
+        <article>
+          <h3>Bauaufzug</h3>
+          <p>Sie möchten Material auf der Baustelle in die Höhe bringen? Nennen Sie uns die gewünschte Förderhöhe und was Sie transportieren möchten.</p>
+        </article>
+        <article>
+          <h3>Bauzaun</h3>
+          <p>Mit einem Bauzaun grenzen Sie Ihre Baustelle ab. Geben Sie bei der Anfrage möglichst die benötigte Zaunlänge und den Mietzeitraum an.</p>
+        </article>
+      </div>
+      <p>Sie suchen etwas anderes? Wählen Sie in der Mietanfrage „Sonstiges“ und beschreiben Sie Ihren Bedarf.</p>
+    </section>
+  </div>
+  <section class="sig-v-contact" id="kontakt" aria-labelledby="sig-v-kontakt-titel">
+    <div class="sig-v-wrap sig-v-contact-inner">
+      <div>
+        <h2 id="sig-v-kontakt-titel">Mietpreis und Verfügbarkeit anfragen</h2>
+        <p>Für welchen Zeitraum brauchen Sie das Material? Schreiben Sie uns oder rufen Sie an.</p>
+        <div class="sig-v-actions">
+          <a class="sig-v-cta" href="/geruestanfrage/?weg=miete">Mietanfrage starten</a>
+          <a href="tel:+493620352118">036203 52118</a>
+        </div>
+      </div>
+      <address><strong>SIG Gerüstbau GmbH</strong><br>Am Stausee 1<br>99428 Grammetal, OT Niederzimmern<br><a href="mailto:info@siggeruestbau.de">info@siggeruestbau.de</a></address>
+    </div>
+  </section>
+</div>

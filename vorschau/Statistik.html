@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
+  <title>Statistik ausprobieren · SIG Gerüstbau</title>
+  <link rel="stylesheet" href="../wordpress/sig-statistik/frontend.css">
+  <style>
+    :root {
+      color-scheme: light;
+      font: 100%/1.5 "Segoe UI", Arial, sans-serif;
+      color: #172e42;
+      background: #f3f6f8;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body, h1, h2, p { margin: 0; }
+    a { color: #073966; text-underline-offset: .2em; }
+    :focus-visible { outline: 3px solid #bc570b; outline-offset: 3px; }
+    .demo-wrap { margin-inline: auto; width: min(calc(100% - 2rem), 76rem); }
+    .demo-header { background: white; border-bottom: 1px solid #b9c9d4; border-top: 4px solid #073966; }
+    .demo-header .demo-wrap, .demo-nav { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem 1.4rem; }
+    .demo-header .demo-wrap { min-height: 4.25rem; justify-content: space-between; padding-block: .4rem; }
+    .demo-brand { display: inline-flex; align-items: center; }
+    .demo-brand img { width: min(57vw, 15rem); height: auto; }
+    .demo-nav a { display: inline-flex; align-items: center; min-height: 44px; }
+    .demo-intro { padding-block: clamp(1.6rem, 3.5vw, 3rem); max-width: 62rem; }
+    .demo-intro h1 { font-size: clamp(2rem, 3.5vw, 3rem); line-height: 1.13; letter-spacing: -.035em; }
+    .demo-intro p { margin-top: .75rem; max-width: 74ch; }
+    .demo-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, .45fr); gap: 1.2rem; align-items: start; }
+    .demo-card { background: white; border: 1px solid #bdcbd5; border-radius: .5rem; padding: clamp(1rem, 2.4vw, 1.7rem); }
+    .demo-card h2, .demo-footer h2 { font-size: 1.35rem; line-height: 1.25; margin-bottom: .65rem; }
+    .demo-form-note { color: #435c6f; margin-bottom: 1.3rem; }
+    .demo-stats { position: sticky; top: 1rem; }
+    .demo-total { display: block; font-size: 2.3rem; line-height: 1.15; font-weight: 700; color: #073966; }
+    .demo-count-label { color: #435c6f; }
+    .demo-table-wrap { max-height: 45vh; overflow-y: auto; margin-block: 1rem; }
+    .demo-stats table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+    .demo-stats th, .demo-stats td { padding: .5rem .3rem; border-bottom: 1px solid #d5dee4; text-align: left; }
+    .demo-stats th:last-child, .demo-stats td:last-child { text-align: right; }
+    .demo-reset { min-height: 44px; padding: .45rem .8rem; border: 1px solid #8a9eae; border-radius: 4px; background: white; color: #073966; font: inherit; cursor: pointer; }
+    .demo-reset:disabled { opacity: .6; cursor: default; }
+    .demo-footer { margin-top: 2rem; border-top: 1px solid #bdcbd5; padding-block: 1.5rem 2rem; background: #e8f0f5; }
+    .demo-footer p { max-width: 70ch; margin-bottom: .8rem; }
+    [id] { scroll-margin-block-start: 1rem; }
+    @media (max-width: 55rem) {
+      .demo-layout { grid-template-columns: 1fr; }
+      .demo-stats { position: static; grid-row: 1; }
+      .demo-table-wrap { max-height: 14rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="demo-header">
+    <div class="demo-wrap">
+      <a class="demo-brand" href="Startseite.html" aria-label="Zur lokalen SIG-Startseite"><img src="../public/logo.png" width="531" height="50" alt="SIG Gerüstbau GmbH"></a>
+      <nav class="demo-nav" aria-label="Testnavigation">
+        <a href="#leistungen">Leistungen</a>
+        <a href="#auswertung">Teststatistik</a>
+        <a href="#contact">Kontakt</a>
+      </nav>
+    </div>
+  </header>
+  <main class="demo-wrap">
+    <div class="demo-intro">
+      <h1>Statistik ausprobieren</h1>
+      <p><strong>Lokale Demo mit Testdaten.</strong> Wählen Sie im Banner, ob Sie Statistik erlauben. Klicken Sie oben auf „Leistungen“ oder gehen Sie im Formular einen Schritt weiter. In der Teststatistik sehen Sie, welche Vorgänge gezählt werden.</p>
+      <p>Über „Datenschutzeinstellungen“ am Seitenende können Sie Ihre Wahl ändern. Nach einem Widerruf bleibt der bisherige Zählerstand zur Ansicht stehen.</p>
+    </div>
+    <div class="demo-layout">
+      <section id="leistungen" class="demo-card" aria-labelledby="formular-titel">
+        <h2 id="formular-titel">Anfrageformular testen</h2>
+        <p class="demo-form-note">Probieren Sie die Anfrage für Gerüstbau oder Miete mit erfundenen Angaben aus. Auch die Versandbestätigung ist simuliert. Es wird keine E-Mail verschickt.</p>
+        <div data-sig-anfrage data-endpoint="./demo-anfrage" data-style="../wordpress/sig-anfrage/assets/formular.css" data-privacy="#datenschutz" data-home="Statistik.html"></div>
+      </section>
+      <aside class="demo-card demo-stats" id="auswertung" aria-labelledby="zaehler-titel">
+        <h2 id="zaehler-titel">Teststatistik</h2>
+        <p aria-live="polite" aria-atomic="true"><span class="demo-total" id="summe">0</span><span class="demo-count-label">Gezählte Vorgänge</span></p>
+        <div class="demo-table-wrap">
+          <p id="leer">Hier erscheinen die in diesem Test gezählten Klicks und Formularschritte.</p>
+          <table id="zahlen" aria-label="Gezählte Testereignisse" hidden>
+            <thead><tr><th scope="col">Vorgang</th><th scope="col">Anzahl</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <button class="demo-reset" type="button" disabled>Zähler leeren</button>
+      </aside>
+    </div>
+  </main>
+  <footer class="demo-footer" id="contact">
+    <div class="demo-wrap">
+      <h2 id="datenschutz">Datenschutz in dieser Demo</h2>
+      <p>Die Teststatistik zählt nur hier im geöffneten Fenster. Das Formular und die Statistik haben keinen Netzwerkzugriff. Wenn Sie die Seite neu laden, beginnt die Zählung wieder bei null.</p>
+      <nav class="demo-nav" aria-label="Weitere Vorschauen"><a href="Geruestanfrage.html">Separate Formularvorschau</a><a href="#leistungen">Zurück zum Testformular</a></nav>
+    </div>
+  </footer>
+  <script>
+    (() => {
+      const statistikZiel = new URL("./demo-statistik", location.href).href;
+      const formularZiel = new URL("./demo-anfrage", location.href).href;
+      const zaehler = new Map();
+      const liste = document.querySelector("#zahlen tbody");
+      const reset = document.querySelector(".demo-reset");
+      const eventTitel = {
+        form_start: "Formular begonnen", form_step: "Formularschritt", form_switch: "Formularweg gewählt",
+        form_error: "Formularhinweis", form_submit: "Absenden versucht", form_success: "Eingang bestätigt",
+        page_view: "Seitenaufruf", section_view: "Bereich angesehen", active_15s: "15 Sekunden sichtbar",
+        click: "Klick", click_area: "Klickbereich", anfrage_einstieg: "Einstieg in die Anfrage"
+      };
+      const codeTitel = {
+        montage: "Montage", miete: "Miete", gebaeude: "Gebäude", arbeiten: "Arbeiten",
+        projekt: "Projektdaten", extras: "Extras", kontakt: "Kontakt", contact: "Kontakt",
+        uebersicht: "Zusammenfassung", pflicht: "Pflichtangabe fehlt", dateityp: "Dateityp",
+        dateigroesse: "Dateigröße", dateisumme: "Gesamtgröße", dateianzahl: "Dateianzahl",
+        kopie: "E-Mail-Kopie", versand: "Versand", leistungen: "Leistungen", anfrage: "Anfrage",
+        navigation: "Navigation", kopf: "Kopfbereich", fuss: "Fußbereich", inhalt: "Seiteninhalt",
+        startbild: "Startbild", telefon: "Telefon", email: "E-Mail", sonstige: "Sonstige"
+      };
+      function zeichnen() {
+        let summe = 0;
+        liste.replaceChildren();
+        for (const [schluessel, anzahl] of zaehler) {
+          const [event, code] = schluessel.split(":");
+          const beschreibung = code.split("_").map(teil => codeTitel[teil] || teil).join(" · ");
+          const zeile = liste.insertRow();
+          zeile.insertCell().textContent = (eventTitel[event] || event) + " · " + beschreibung;
+          zeile.insertCell().textContent = String(anzahl);
+          summe += anzahl;
+        }
+        document.querySelector("#summe").textContent = String(summe);
+        document.querySelector("#leer").hidden = summe > 0;
+        document.querySelector("#zahlen").hidden = summe === 0;
+        reset.disabled = summe === 0;
+      }
+      reset.addEventListener("click", () => { zaehler.clear(); zeichnen(); });
+      window.SIGStatistikConfig = { endpoint: statistikZiel, privacyUrl: "#datenschutz", demo: true };
+      window.fetch = async (input, options = {}) => {
+        const url = new URL(input instanceof Request ? input.url : input, location.href).href;
+        if (options.method !== "POST") throw new Error("Nur lokale Testaufrufe möglich.");
+        if (url === statistikZiel) {
+          const {event, code} = JSON.parse(options.body);
+          if (!Object.hasOwn(eventTitel, event) || typeof code !== "string" || !/^[a-z0-9_]{1,64}$/.test(code)) {
+            return new Response(null, {status: 400});
+          }
+          const key = event + ":" + code;
+          zaehler.set(key, (zaehler.get(key) || 0) + 1);
+          zeichnen();
+          return new Response(null, {status: 204});
+        }
+        if (url === formularZiel) {
+          return new Response(JSON.stringify({success: true, referenz: "LOKALE-DEMO", kopie_bestaetigt: true}), {
+            headers: {"Content-Type": "application/json"}
+          });
+        }
+        throw new Error("Der Netzwerkversand ist in dieser Demo ausgeschaltet.");
+      };
+    })();
+  </script>
+  <script src="../wordpress/sig-statistik/frontend.js"></script>
+  <script src="../wordpress/sig-anfrage/assets/formular.js"></script>
+</body>
+</html>

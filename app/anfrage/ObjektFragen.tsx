@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { AnlagenFehler } from "./formular-statistik";
 import { Check, ChevronRight } from "lucide-react";
 import { ARBEITEN, DATEITYPEN, GEBAEUDEARTEN, MIETARTIKEL, MAX_ANLAGEN, MAX_DATEI, MERKMALE, SEITEN, type Objekt } from "@/lib/anfrage-objekt";
 import { useState } from "react";
@@ -108,8 +109,9 @@ export function ArbeitenFrage({ objekt: o, update }: Props) {
   </div>;
 }
 
-export function AnlagenFrage({ dateien, dateienWaehlen, maxDatei = MAX_DATEI, maxGesamt }: {
+export function AnlagenFrage({ dateien, dateienWaehlen, maxDatei = MAX_DATEI, maxGesamt, meldeFehler }: {
   dateien: File[]; dateienWaehlen: (dateien: File[]) => void; maxDatei?: number; maxGesamt?: number;
+  meldeFehler?: (code: AnlagenFehler) => void;
 }) {
   const [dateifehler, setDateifehler] = useState("");
   const mib = 1024 * 1024;
@@ -126,12 +128,16 @@ export function AnlagenFrage({ dateien, dateienWaehlen, maxDatei = MAX_DATEI, ma
           const liste = [...dateien];
           let gesamt = ausgewaehlteBytes;
           const fehler: string[] = [];
+          const fehlerarten = new Set<AnlagenFehler>();
           for (const datei of auswahl) {
             if (!DATEITYPEN.includes(datei.type) || !datei.size || datei.size > maxDatei) {
+              fehlerarten.add(DATEITYPEN.includes(datei.type) ? "dateigroesse" : "dateityp");
               fehler.push(`${datei.name} – bitte als JPG, PNG oder PDF bis ${einzelLimit} auswählen.`);
             } else if (liste.length >= MAX_ANLAGEN) {
+              fehlerarten.add("dateianzahl");
               fehler.push(datei.name + " – die Höchstzahl von " + MAX_ANLAGEN + " Dateien ist erreicht.");
             } else if (maxGesamt !== undefined && gesamt + datei.size > maxGesamt) {
+              fehlerarten.add("dateisumme");
               fehler.push(`${datei.name} wurde ausgelassen. Die Anhänge dürfen zusammen höchstens ${maxGesamt / mib} MiB groß sein. Sie können eine Datei entfernen oder verkleinern.`);
             } else {
               liste.push(datei);
@@ -139,6 +145,7 @@ export function AnlagenFrage({ dateien, dateienWaehlen, maxDatei = MAX_DATEI, ma
             }
           }
           dateienWaehlen(liste);
+          if (meldeFehler) fehlerarten.forEach(meldeFehler);
           setDateifehler(fehler.join("\n"));
         }} />
       </label>
