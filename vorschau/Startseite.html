@@ -39,10 +39,10 @@
     .hamburger { display: inline-block; vertical-align: .15em; width: 1rem; height: .48rem;
       border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; margin-right: .45em; }
     .hero { background: var(--navy); color: white; }
-    .hero-grid { max-width: 104rem; margin: auto; display: grid; grid-template-columns: minmax(0,.96fr) minmax(0,1.04fr); }
-    .hero-copy { position: relative; align-self: center; padding: clamp(3.5rem, 7vw, 7.2rem) clamp(1.6rem, 3.5vw, 4rem) clamp(3.5rem, 7vw, 7.2rem) var(--space); }
+    .hero-grid { max-width: 104rem; margin: auto; display: grid; align-items: center;
+      grid-template-columns: minmax(0, .42fr) minmax(0, .58fr); padding: clamp(3rem, 4vw, 4.5rem) var(--space); gap: 3vw; }
     .hero-copy::before { content: ""; display: block; width: 3.2rem; height: .3rem; margin-bottom: 1.5rem; background: var(--ice); }
-    h1 { font-size: clamp(3.35rem, 6.3vw, 7rem); letter-spacing: -.055em; font-weight: 730; }
+    h1 { font-size: clamp(3.35rem, 5.4vw, 5.6rem); letter-spacing: -.055em; font-weight: 730; }
     h1 span { display: block; color: var(--ice); }
     .hero-copy p { max-width: 34rem; margin: 1.45rem 0 1.9rem; font-size: clamp(1.04rem, 1.28vw, 1.36rem); color: #e3edf2; }
     .actions { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; }
@@ -54,13 +54,13 @@
     .action-primary:hover { background: white; }
     .action-outline { color: white; border-color: #a2b8c6; }
     .action-outline:hover { background: #173e5e; }
-    .project { position: relative; min-height: 24rem; align-self: stretch; overflow: hidden; background: #334f68; }
-    .project img { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: cover; object-position: 57% center; }
-    .project figcaption { position: absolute; inset: auto 0 0; color: white;
-      padding: 5rem clamp(1.3rem, 3vw, 3.4rem) 1.55rem; background: linear-gradient(transparent, #051524ef); }
+    .project picture { display: block; }
+    .project img { width: 100%; height: auto; }
+    .project figcaption { display: flex; flex-wrap: wrap; align-items: end;
+      justify-content: space-between; gap: .45rem 1rem; padding-top: 1rem; }
     .project figcaption strong { display: block; font: 660 clamp(1.25rem, 2vw, 2rem)/1.15 var(--display); }
-    .project figcaption span { display: block; margin-top: .25rem; color: #e3edf2; font-size: .92rem; }
-    .project figcaption small { display: block; margin-top: .2rem; color: #e3edf2; font-size: .75rem; }
+    .project figcaption span { color: #e3edf2; font-size: .92rem; }
+    .project figcaption small { color: var(--ice); font-size: .8rem; }
     .services { padding-block: clamp(3rem, 6vw, 6.5rem); }
     .section-intro { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 2rem; }
     h2 { font-size: clamp(2rem, 3.7vw, 4.2rem); letter-spacing: -.045em; }
@@ -72,7 +72,8 @@
     .service p { margin-top: .75rem; color: var(--steel); max-width: 31rem; }
     .rental { background: var(--paper); padding-block: clamp(2.6rem, 5vw, 5.5rem); }
     .rental-grid { display: grid; align-items: center; grid-template-columns: 1fr 1fr; gap: clamp(2rem, 6vw, 7rem); }
-    .trailer { width: 100%; aspect-ratio: 3/2; object-fit: cover; object-position: 50% 62%; }
+    .rental-grid > picture { min-width: 0; }
+    .trailer { width: 100%; height: auto; aspect-ratio: 3/2; object-fit: cover; object-position: 50% 62%; }
     .rental-copy { max-width: 33rem; }
     .rental-copy p { margin: 1.15rem 0 1.6rem; color: var(--steel); font-size: 1.07rem; }
     .action-dark { color: white; background: var(--navy); }
@@ -89,8 +90,9 @@
     .footer-links a { padding-block: .5rem; }
     @media (max-width: 58rem) {
       .bar { min-height: 4.6rem; gap: 1rem; }
-      .hero-grid { grid-template-columns: 1fr .9fr; }
-      .hero-copy { padding-right: 1.6rem; }
+      .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+      h1 span { display: inline; }
+      .hero-copy p { max-width: 42rem; }
       h1 { font-size: clamp(3rem, 6.3vw, 4.1rem); }
       .actions { gap: .6rem; }
       .services-list { gap: 1.25rem; }
@@ -102,15 +104,15 @@
       .js .menu-toggle { display: inline-block; font-family: inherit; font-weight: 650; }
       .js .site-nav:not(.open) { display: none; }
       .js .site-nav.open { margin-top: .55rem; border-top: 1px solid var(--line); padding-top: .35rem; }
-      .hero-grid, .rental-grid, .section-intro { grid-template-columns: 1fr; }
-      .hero-copy { padding: 2.4rem var(--space) 2rem; }
+      .rental-grid, .section-intro { grid-template-columns: 1fr; }
+      .hero-grid { padding: 2.4rem 0 1.5rem; }
+      .hero-copy { padding-inline: var(--space); }
+      h1 span { display: block; }
       .hero-copy::before { margin-bottom: 1rem; }
       h1 { font-size: clamp(3.35rem, 10vw, 4.65rem); }
       .hero-copy p { margin: .95rem 0 1.35rem; }
       .action { min-height: 2.9rem; }
-      .project { min-height: 0; aspect-ratio: 1.95; }
-      .project img { object-position: center 48%; }
-      .project figcaption { padding: 3.5rem var(--space) 1rem; }
+      .project figcaption { padding-inline: var(--space); }
       .section-intro { gap: .85rem; }
       .services-list { grid-template-columns: 1fr; gap: 1.35rem; margin-top: 1.6rem; }
       .service { padding-top: .85rem; }
@@ -150,8 +152,16 @@
           </div>
         </div>
         <figure class="project" id="projekt">
-          <img src="panorama-museum.jpg" alt="Zwei freistehende Modulgerüsttürme vor der geschwungenen Fassade des Panorama Museums" width="1500" height="845" fetchpriority="high">
-          <figcaption><strong>Panorama Museum</strong><span>Zwei 28 m hohe Gerüsttürme in Bad Frankenhausen</span><small>Foto: Altrad plettac assco</small></figcaption>
+          <picture>
+            <source type="image/webp" sizes="(max-width: 46rem) 100vw, (max-width: 58rem) 90vw, (max-width: 104rem) 51vw, 53rem"
+              srcset="panorama-museum-480.webp 480w, panorama-museum-800.webp 800w,
+                      panorama-museum-1152.webp 1152w, panorama-museum-1500.webp 1500w">
+            <img src="panorama-museum.jpg" alt="Zwei freistehende Modulgerüsttürme vor der geschwungenen Fassade des Panorama Museums" width="1500" height="845" fetchpriority="high">
+          </picture>
+          <figcaption>
+            <span><strong>Panorama Museum</strong>Zwei 28 m hohe Gerüsttürme in Bad Frankenhausen</span>
+            <small>Foto von SIG Gerüstbau GmbH</small>
+          </figcaption>
         </figure>
       </div>
     </section>
@@ -168,7 +178,12 @@
     </section>
     <section class="rental" id="vermietung" aria-labelledby="miete-titel">
       <div class="contained rental-grid">
-        <img class="trailer" src="geruestanhaenger.jpg" alt="SIG-Gerüstanhänger mit verzurrten Gerüstrahmen und Belägen" width="4032" height="3024" loading="lazy">
+        <picture>
+          <source type="image/webp" sizes="(max-width: 46rem) 90vw, (max-width: 104rem) 42vw, 44rem"
+            srcset="geruestanhaenger-400.webp 400w, geruestanhaenger-720.webp 720w,
+                    geruestanhaenger-1080.webp 1080w, geruestanhaenger-1440.webp 1440w">
+          <img class="trailer" src="geruestanhaenger.jpg" alt="SIG-Gerüstanhänger mit verzurrten Gerüstrahmen und Belägen" width="4032" height="3024" loading="lazy">
+        </picture>
         <div class="rental-copy">
           <h2 id="miete-titel">Ein Gerüst zum Selbstaufbau mieten</h2>
           <p>Unser Gerüst auf dem Hänger können Sie in Niederzimmern abholen. Auch Bauaufzüge und Bauzäune lassen sich über die Mietanfrage gemeinsam anfragen.</p>
